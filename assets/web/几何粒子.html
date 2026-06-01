@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>粒子雕塑 · Particle Sculpture</title>
+<style>
+:root {
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+  --fs-title:    18px;
+  --fs-subtitle: 14px;
+  --fs-body:     13px;
+  --fs-caption:  12px;
+  --fw-regular: 400;
+  --fw-medium:  500;
+  --fw-semibold:600;
+  --ls-title:   0.15em;
+  --ls-body:    0.04em;
+  --ls-caption: 0.10em;
+  --bg-deep:       #0A0A0F;
+  --bg-surface:    #0D0D14;
+  --glass-bg:      rgba(255,255,255,0.04);
+  --glass-bg-hover:rgba(255,255,255,0.065);
+  --glass-border:  rgba(255,255,255,0.08);
+  --glass-border-hover: rgba(255,255,255,0.20);
+  --glass-shine:   rgba(255,255,255,0.12);
+  --glass-blur:    24px;
+  --text-primary:  rgba(255,255,255,0.92);
+  --text-secondary:rgba(255,255,255,0.56);
+  --text-tertiary: rgba(255,255,255,0.32);
+  --text-disabled: rgba(255,255,255,0.20);
+  --accent-from:   #6C5CE7;
+  --accent-to:     #A855F7;
+  --accent-grad:   linear-gradient(135deg,#6C5CE7 0%,#A855F7 100%);
+  --accent-glow:   rgba(168,85,247,0.35);
+  --accent-glow-lg:rgba(108,92,231,0.20);
+  --radius-sm:  8px;
+  --radius-md:  12px;
+  --radius-lg:  16px;
+  --radius-full:9999px;
+  --shadow-sm:  0 2px 8px rgba(0,0,0,0.32);
+  --shadow-md:  0 8px 24px rgba(0,0,0,0.40);
+  --shadow-lg:  0 16px 48px rgba(0,0,0,0.48);
+  --ease:       cubic-bezier(0.4,0,0.2,1);
+  --duration-fast:  150ms;
+  --duration-base:  240ms;
+  --duration-slow:  400ms;
+}
+
+*,*::before,*::after { margin:0; padding:0; box-sizing:border-box; }
+html,body { width:100%; height:100%; overflow:hidden; }
+
+body {
+  background: var(--bg-deep);
+  font-family: 'Inter',-apple-system,'SF Pro Display','SF Pro Text',
+    'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif;
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.mono {
+  font-family: 'JetBrains Mono','SF Mono','Fira Code','Cascadia Code','Consolas',monospace;
+}
+
+#threeCanvas {
+  position: fixed; inset: 0;
+  display: block; width: 100%; height: 100%;
+}
+
+/* ── 玻璃卡片 ── */
+.glass-card {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-shine),
+    inset 0 -1px 0 rgba(0,0,0,0.16),
+    var(--shadow-md);
+  transition:
+    background var(--duration-base) var(--ease),
+    border-color var(--duration-base) var(--ease),
+    box-shadow var(--duration-base) var(--ease),
+    transform var(--duration-base) var(--ease);
+}
+.glass-card:hover {
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.20),
+    inset 0 -1px 0 rgba(0,0,0,0.20),
+    var(--shadow-lg);
+}
+
+/* ── 顶部导航 ── */
+#topNav {
+  position: fixed; top: 20px; left: 50%;
+  transform: translateX(-50%);
+  z-index: 100; height: 64px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-lg);
+  display: flex; align-items: center;
+  gap: var(--space-4);
+  pointer-events: all; min-width: max-content;
+}
+.nav-brand { display:flex; flex-direction:column; gap:3px; }
+.nav-title {
+  font-size: var(--fs-title); font-weight: var(--fw-semibold);
+  letter-spacing: var(--ls-title); color: var(--text-primary);
+  text-shadow: 0 0 24px rgba(168,85,247,0.40);
+  line-height: 1; white-space: nowrap;
+}
+.nav-subtitle {
+  font-size: var(--fs-caption); font-weight: var(--fw-regular);
+  letter-spacing: var(--ls-caption); color: var(--text-tertiary);
+  line-height: 1; white-space: nowrap;
+}
+.nav-divider { width:1px; height:24px; background:var(--glass-border); flex-shrink:0; }
+.nav-actions { display:flex; align-items:center; gap:var(--space-2); }
+.nav-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 2px 7px;
+  background: rgba(168,85,247,0.12);
+  border: 1px solid rgba(168,85,247,0.24);
+  border-radius: var(--radius-full);
+  font-size: 10px; font-weight: var(--fw-semibold);
+  letter-spacing: 0.10em; color: rgba(168,85,247,0.80); line-height: 1;
+}
+
+/* ── 上传按钮 ── */
+#uploadBtn {
+  height: 40px; padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--accent-grad);
+  border: none; outline: none; cursor: pointer;
+  font-family: inherit; font-size: var(--fs-subtitle);
+  font-weight: var(--fw-medium); letter-spacing: 0.06em;
+  color: rgba(255,255,255,0.96); white-space: nowrap;
+  display: flex; align-items: center; gap: 6px;
+  box-shadow:
+    0 0 0 1px rgba(168,85,247,0.30),
+    0 4px 16px var(--accent-glow),
+    0 1px 0 rgba(255,255,255,0.12) inset;
+  transition:
+    transform var(--duration-fast) var(--ease),
+    box-shadow var(--duration-base) var(--ease),
+    filter var(--duration-base) var(--ease);
+  user-select: none; -webkit-user-select: none;
+}
+#uploadBtn .btn-icon {
+  font-size: 15px; line-height: 1;
+  transition: transform var(--duration-base) var(--ease);
+}
+#uploadBtn:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 1px rgba(168,85,247,0.50),
+    0 8px 24px var(--accent-glow),
+    0 16px 40px var(--accent-glow-lg),
+    0 1px 0 rgba(255,255,255,0.16) inset;
+  filter: brightness(1.08);
+}
+#uploadBtn:hover .btn-icon { transform: translateY(-1px); }
+#uploadBtn:active {
+  transform: translateY(1px);
+  box-shadow:
+    0 0 0 1px rgba(168,85,247,0.40),
+    0 2px 8px var(--accent-glow),
+    0 1px 0 rgba(255,255,255,0.08) inset;
+  filter: brightness(0.96);
+}
+#fileInput { display: none; }
+
+/* ── 自动旋转按钮 ── */
+#autoRotBtn {
+  position: fixed; top: 20px; right: 24px; z-index: 100;
+  width: 40px; height: 40px; border-radius: var(--radius-full);
+  background: var(--glass-bg); border: 1px solid var(--glass-border);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--shadow-sm);
+  cursor: pointer; outline: none;
+  display: flex; align-items: center; justify-content: center;
+  transition:
+    background var(--duration-base) var(--ease),
+    border-color var(--duration-base) var(--ease),
+    box-shadow var(--duration-base) var(--ease),
+    transform var(--duration-fast) var(--ease);
+  user-select: none; -webkit-user-select: none;
+}
+#autoRotBtn:hover {
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.20), var(--shadow-md);
+}
+#autoRotBtn:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 0 var(--glass-shine), var(--shadow-sm);
+}
+.rot-icon {
+  font-size: 17px; color: var(--text-secondary); line-height: 1;
+  transition: color var(--duration-base) var(--ease);
+  display: block; will-change: transform;
+}
+#autoRotBtn.is-active .rot-icon {
+  color: var(--text-primary);
+  animation: iconSpin 2.4s linear infinite;
+}
+#autoRotBtn.is-paused .rot-icon { color: var(--text-tertiary); animation: none; }
+@keyframes iconSpin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+#autoRotBtn.is-active {
+  border-color: rgba(168,85,247,0.30);
+  box-shadow:
+    inset 0 1px 0 rgba(168,85,247,0.20),
+    0 0 12px rgba(168,85,247,0.15),
+    var(--shadow-sm);
+}
+
+/* ── 统计面板 ── */
+#statsPanel {
+  position: fixed; bottom: 24px; left: 24px; z-index: 100;
+  padding: var(--space-2) var(--space-2); border-radius: var(--radius-md);
+  display: flex; flex-direction: column; gap: var(--space-1);
+  pointer-events: none;
+}
+.stat-row { display:flex; align-items:center; gap:var(--space-1); }
+.stat-label {
+  font-size: var(--fs-caption); font-weight: var(--fw-regular);
+  letter-spacing: var(--ls-caption); color: var(--text-tertiary);
+  line-height: 1.4;
+  font-family: 'JetBrains Mono','SF Mono','Fira Code','Consolas',monospace;
+  text-transform: uppercase; min-width: 56px;
+}
+.stat-value {
+  font-size: var(--fs-caption); font-weight: var(--fw-medium);
+  letter-spacing: 0.06em; color: var(--text-secondary);
+  font-family: 'JetBrains Mono','SF Mono','Fira Code','Consolas',monospace;
+  line-height: 1.4; transition: color var(--duration-base) var(--ease);
+}
+.stat-value.updated { color: rgba(168,85,247,0.85); }
+.stat-separator { width:100%; height:1px; background:var(--glass-border); margin:2px 0; }
+
+/* ── 帮助面板 ── */
+#helpPanel {
+  position: fixed; bottom: 24px; right: 24px; z-index: 100;
+  display: flex; flex-direction: column; gap: 0; pointer-events: none;
+}
+.help-item { display:flex; align-items:center; gap:8px; line-height:1.8; }
+.help-key {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 40px; height: 18px; padding: 0 5px;
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10);
+  border-radius: 4px; font-size: 10px; font-weight: var(--fw-medium);
+  letter-spacing: 0.06em; color: var(--text-disabled);
+  font-family: 'JetBrains Mono','SF Mono',monospace;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); white-space: nowrap;
+}
+.help-desc {
+  font-size: var(--fs-caption); font-weight: var(--fw-regular);
+  letter-spacing: 0.06em; color: var(--text-disabled);
+  line-height: 1.8; white-space: nowrap;
+}
+
+/* ── 加载遮罩 ── */
+#loadingOverlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(10,10,15,0.80);
+  backdrop-filter: blur(16px) saturate(120%);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: var(--space-3);
+  opacity: 0; pointer-events: none;
+  transition: opacity var(--duration-slow) var(--ease);
+}
+#loadingOverlay.is-visible { opacity: 1; pointer-events: all; }
+.spinner-wrapper {
+  position: relative; width: 56px; height: 56px;
+  display: flex; align-items: center; justify-content: center;
+}
+.spinner-ring {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(var(--bg-deep),var(--bg-deep)) padding-box,
+    var(--accent-grad) border-box;
+  animation: ringRotate 1.2s linear infinite;
+}
+.spinner-ring-inner {
+  position: absolute; inset: 10px; border-radius: 50%;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--bg-deep),var(--bg-deep)) padding-box,
+    linear-gradient(135deg,rgba(108,92,231,0.40),rgba(168,85,247,0.20)) border-box;
+  animation: ringRotate 2s linear infinite reverse;
+}
+.spinner-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent-grad);
+  box-shadow: 0 0 8px var(--accent-glow), 0 0 20px rgba(168,85,247,0.30);
+  animation: dotPulse 1.2s ease-in-out infinite;
+}
+@keyframes ringRotate { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+@keyframes dotPulse {
+  0%,100%{transform:scale(1);opacity:0.8}
+  50%{transform:scale(1.4);opacity:1}
+}
+.loading-text {
+  font-size: var(--fs-body); font-weight: var(--fw-medium);
+  letter-spacing: var(--ls-body); color: var(--text-secondary); text-align: center;
+}
+.loading-hint {
+  font-size: var(--fs-caption); font-weight: var(--fw-regular);
+  letter-spacing: var(--ls-caption); color: var(--text-tertiary);
+}
+.progress-track {
+  width: 160px; height: 2px;
+  background: rgba(255,255,255,0.06);
+  border-radius: var(--radius-full); overflow: hidden;
+}
+.progress-fill {
+  height: 100%; width: 0%;
+  background: var(--accent-grad);
+  border-radius: var(--radius-full);
+  transition: width 120ms var(--ease);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+/* ── Tooltip ── */
+[data-tooltip] { position: relative; }
+[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute; bottom: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  background: rgba(20,20,30,0.95);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px; font-size: 11px;
+  font-weight: var(--fw-medium); letter-spacing: 0.06em;
+  color: var(--text-secondary); white-space: nowrap;
+  pointer-events: none; opacity: 0;
+  transition:
+    opacity var(--duration-base) var(--ease),
+    transform var(--duration-base) var(--ease);
+  backdrop-filter: blur(8px); box-shadow: var(--shadow-sm); z-index: 999;
+}
+[data-tooltip]:hover::after { opacity:1; transform:translateX(-50%) translateY(0); }
+
+/* ── 焦点 ── */
+:focus-visible {
+  outline: 2px solid rgba(168,85,247,0.60);
+  outline-offset: 2px; border-radius: var(--radius-sm);
+}
+
+/* ── 响应式 ── */
+@media (max-width: 640px) {
+  #topNav { padding: 0 var(--space-2); gap: var(--space-2); }
+  .nav-subtitle,.nav-divider,.nav-badge { display: none; }
+  .nav-title { font-size: 15px; }
+  #uploadBtn { padding: 0 var(--space-2); height: 36px; font-size: 13px; }
+  #statsPanel,#helpPanel { bottom: var(--space-2); }
+  #statsPanel { left: var(--space-2); }
+  #helpPanel  { right: var(--space-2); }
+}
+</style>
+</head>
+<body>
+
+<canvas id="threeCanvas"></canvas>
+
+<nav id="topNav" class="glass-card">
+  <div class="nav-brand">
+    <h1 class="nav-title">粒子雕塑</h1>
+    <p class="nav-subtitle">Particle Sculpture</p>
+  </div>
+  <span class="nav-badge">v2.1</span>
+  <div class="nav-divider"></div>
+  <div class="nav-actions">
+    <button id="uploadBtn"
+      onclick="document.getElementById('fileInput').click()"
+      data-tooltip="支持 JPG / PNG / WebP"
+      aria-label="上传图片生成粒子雕塑">
+      <span class="btn-icon" aria-hidden="true">⊕</span>
+      上传图片
+    </button>
+    <input type="file" id="fileInput" accept="image/*" aria-label="选择图片文件">
+  </div>
+</nav>
+
+<button id="autoRotBtn" class="is-active"
+  aria-label="切换自动旋转" data-tooltip="自动旋转" aria-pressed="true">
+  <span class="rot-icon" aria-hidden="true">↻</span>
+</button>
+
+<aside id="statsPanel" class="glass-card" aria-label="粒子统计信息">
+  <div class="stat-row">
+    <span class="stat-label mono">SCULPT</span>
+    <span class="stat-value mono" id="sculptCount">8,000</span>
+  </div>
+</aside>
+
+<aside id="helpPanel" aria-label="操作说明">
+  <div class="help-item">
+    <span class="help-key">DRAG</span>
+    <span class="help-desc">旋转视角</span>
+  </div>
+  <div class="help-item">
+    <span class="help-key">SCROLL</span>
+    <span class="help-desc">缩放镜头</span>
+  </div>
+</aside>
+
+<div id="loadingOverlay" role="status" aria-live="polite" aria-label="正在处理图片">
+  <div class="spinner-wrapper" aria-hidden="true">
+    <div class="spinner-ring"></div>
+    <div class="spinner-ring-inner"></div>
+    <div class="spinner-dot"></div>
+  </div>
+  <p class="loading-text" id="loadingText">正在解析图片粒子</p>
+  <p class="loading-hint" id="loadingHint">请稍候片刻…</p>
+  <div class="progress-track" aria-hidden="true">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ════════════════════════════════════════════════════════════
+//  粒子雕塑系统 v2.1
+//  改动记录：
+//    - 删除底部三角形/正方形/圆形装饰几何及全部相关代码
+//    - 为雕塑粒子添加逐粒子随机相位的呼吸浮动效果
+// ════════════════════════════════════════════════════════════
+
+// ── Three.js 核心对象 ──
+let scene, camera, renderer;
+
+// ── 雕塑粒子系统 ──
+let sculptParticles, sculptGeo;
+
+// 雕塑粒子的"静止基准坐标"（Float32Array）
+// 浮动效果在此基础上叠加正弦偏移，不修改此数组
+let sculptBasePos = null;
+
+// 浮动动画所需的逐粒子随机属性（初始化时生成一次）
+let sculptFloatData = null;
+// { phases: Float32Array, ampX: Float32Array, ampY: Float32Array,
+//   ampZ: Float32Array, freqs: Float32Array }
+// 对于球体模式：法线方向浮动（沿 nx/ny/nz 辐射方向）
+// 对于图片模式：仅 Z 轴浮动
+
+// 标记当前雕塑类型，用于选择浮动轴策略
+let sculptMode = 'sphere'; // 'sphere' | 'image'
+
+const SCULPT_DEFAULT = 8000; // 默认球体粒子数
+
+// ════════════════════════════════════════════════════════════
+//  场景初始化
+// ════════════════════════════════════════════════════════════
+
+function initScene() {
+  scene = new THREE.Scene();
+  // 轻微指数雾，增加景深感
+  scene.fog = new THREE.FogExp2(0x0A0A0F, 0.015);
+
+  camera = new THREE.PerspectiveCamera(
+    60, window.innerWidth / window.innerHeight, 0.1, 500
+  );
+  camera.position.set(0, 0, 55);
+
+  renderer = new THREE.WebGLRenderer({
+    canvas: document.getElementById('threeCanvas'),
+    antialias: true,
+    alpha: false,
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setClearColor(0x0A0A0F, 1);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+//  着色器
+//  顶点着色器：标准粒子点精灵，支持自定义颜色/尺寸
+//  片元着色器：高斯发光圆形，支持全局透明度 uniform
+// ════════════════════════════════════════════════════════════
+
+const VERTEX_SHADER = `
+  attribute vec3  aColor;   // 粒子颜色
+  attribute float aSize;    // 粒子尺寸
+  varying   vec3  vColor;
+
+  void main() {
+    vColor = aColor;
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    // 根据距离缩放点精灵大小，产生透视感
+    gl_PointSize = aSize * (280.0 / -mvPos.z);
+    gl_PointSize = clamp(gl_PointSize, 0.5, 12.0);
+    gl_Position  = projectionMatrix * mvPos;
+  }
+`;
+
+const FRAGMENT_SHADER = `
+  uniform float uOpacity;   // 全局透明度，用于整体呼吸发光
+  varying vec3  vColor;
+
+  void main() {
+    // gl_PointCoord 将方块点精灵裁剪为圆形
+    vec2  uv = gl_PointCoord - vec2(0.5);
+    float d  = length(uv);
+    if (d > 0.5) discard;   // 圆形裁剪
+    // 双层高斯叠加：内核硬亮 + 外晕柔光
+    float glow = exp(-d * d * 8.0) * 0.8
+               + exp(-d * d * 2.5) * 0.4;
+    glow = clamp(glow, 0.0, 1.0);
+    gl_FragColor = vec4(vColor * glow * uOpacity, glow * uOpacity);
+  }
+`;
+
+/** 创建独立 ShaderMaterial，每个雕塑对象有自己的 uOpacity */
+function createParticleMaterial() {
+  return new THREE.ShaderMaterial({
+    vertexShader:   VERTEX_SHADER,
+    fragmentShader: FRAGMENT_SHADER,
+    transparent:    true,
+    depthWrite:     false,
+    blending:       THREE.AdditiveBlending,
+    uniforms: {
+      uOpacity: { value: 1.0 },
+    },
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+//  颜色映射工具
+//  亮度 [0,1] → 深蓝紫 / 品红 / 金白 三段渐变
+// ════════════════════════════════════════════════════════════
+
+function getDepthColor(brightness) {
+  const dark  = new THREE.Color(0x0a0a3a); // 深蓝紫
+  const mid   = new THREE.Color(0xcc22aa); // 品红
+  const light = new THREE.Color(0xffeea0); // 金白
+  const c = new THREE.Color();
+  if (brightness < 0.5) {
+    c.lerpColors(dark, mid, brightness * 2);
+  } else {
+    c.lerpColors(mid, light, (brightness - 0.5) * 2);
+  }
+  return c;
+}
+
+// ════════════════════════════════════════════════════════════
+//  浮动动画数据生成
+//
+//  每个粒子独立属性：
+//    phase  : 随机初始相位 [0, 2π]，错开粒子同步
+//    amp    : 随机振幅 [0.15, 0.4]
+//    freq   : 随机角频率，对应周期 3~5 秒
+//
+//  球体模式：沿法线（从中心向外的单位向量）方向浮动
+//  图片模式：仅 Z 轴方向浮动
+// ════════════════════════════════════════════════════════════
+
+/**
+ * 为球体雕塑生成浮动属性
+ * @param {Float32Array} basePos - 粒子基准坐标（已归一化在球面）
+ * @param {number} count         - 粒子数量
+ * @returns {object} floatData
+ */
+function buildSphereFloatData(basePos, count) {
+  const phases = new Float32Array(count);
+  const ampX   = new Float32Array(count); // 法线 X 分量 × 振幅
+  const ampY   = new Float32Array(count);
+  const ampZ   = new Float32Array(count);
+  const freqs  = new Float32Array(count);
+
+  for (let i = 0; i < count; i++) {
+    // 随机初始相位，关键：避免所有粒子同步运动
+    phases[i] = Math.random() * Math.PI * 2;
+
+    // 随机振幅：±0.15 ~ ±0.4 之间
+    const amp = 0.15 + Math.random() * 0.25;
+    // 从基准坐标计算法线方向（球面上点的法线即为归一化位置向量）
+    const nx = basePos[i * 3];
+    const ny = basePos[i * 3 + 1];
+    const nz = basePos[i * 3 + 2];
+    const len = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1.0;
+
+    // 法线方向 × 振幅 = 各轴的浮动幅度
+    ampX[i] = (nx / len) * amp;
+    ampY[i] = (ny / len) * amp;
+    ampZ[i] = (nz / len) * amp;
+
+    // 随机角频率：周期 3~5 秒 → ω = 2π / T
+    const period = 3.0 + Math.random() * 2.0;
+    freqs[i] = (Math.PI * 2) / period;
+  }
+
+  return { phases, ampX, ampY, ampZ, freqs };
+}
+
+/**
+ * 为图片浮雕雕塑生成浮动属性（仅 Z 轴方向）
+ * @param {number} count - 粒子数量
+ * @returns {object} floatData
+ */
+function buildImageFloatData(count) {
+  const phases = new Float32Array(count);
+  const ampX   = new Float32Array(count); // 图片模式 X/Y 振幅全为 0
+  const ampY   = new Float32Array(count);
+  const ampZ   = new Float32Array(count); // 仅 Z 轴浮动
+  const freqs  = new Float32Array(count);
+
+  for (let i = 0; i < count; i++) {
+    // 随机初始相位，产生波浪感
+    phases[i] = Math.random() * Math.PI * 2;
+
+    // Z 轴振幅：±0.15 ~ ±0.35
+    ampZ[i] = 0.15 + Math.random() * 0.20;
+
+    // 随机周期 3~5 秒
+    const period = 3.0 + Math.random() * 2.0;
+    freqs[i] = (Math.PI * 2) / period;
+  }
+
+  return { phases, ampX, ampY, ampZ, freqs };
+}
+
+// ════════════════════════════════════════════════════════════
+//  雕塑粒子：默认球体
+// ════════════════════════════════════════════════════════════
+
+/**
+ * Fibonacci 球面均匀采样
+ * 返回粒子的基准坐标、颜色、尺寸数组
+ */
+function makeSpherePositions(count, radius) {
+  const pos    = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const sizes  = new Float32Array(count);
+  // 黄金角：约 137.5°，保证球面均匀分布
+  const golden = Math.PI * (3 - Math.sqrt(5));
+
+  for (let i = 0; i < count; i++) {
+    const y     = 1 - (i / (count - 1)) * 2; // y ∈ [-1, 1]
+    const r     = Math.sqrt(1 - y * y);
+    const theta = golden * i;
+
+    pos[i * 3]     = Math.cos(theta) * r * radius;
+    pos[i * 3 + 1] = y * radius;
+    pos[i * 3 + 2] = Math.sin(theta) * r * radius;
+
+    // 颜色按 Y 轴高度映射
+    const yNorm = (y + 1) * 0.5;
+    const col   = getDepthColor(yNorm);
+    colors[i * 3]     = col.r;
+    colors[i * 3 + 1] = col.g;
+    colors[i * 3 + 2] = col.b;
+
+    sizes[i] = 1.0 + yNorm * 1.0;
+  }
+  return { pos, colors, sizes };
+}
+
+/** 初始化默认球体雕塑，并生成对应浮动数据 */
+function initSculptParticles() {
+  const { pos, colors, sizes } = makeSpherePositions(SCULPT_DEFAULT, 16);
+
+  // 保存基准坐标（浮动计算的基础，永不修改）
+  sculptBasePos = new Float32Array(pos);
+  sculptMode    = 'sphere';
+
+  // 生成逐粒子浮动属性
+  sculptFloatData = buildSphereFloatData(sculptBasePos, SCULPT_DEFAULT);
+
+  // 创建 BufferGeometry，position 使用可动态更新的副本
+  sculptGeo = new THREE.BufferGeometry();
+  sculptGeo.setAttribute('position',
+    new THREE.BufferAttribute(new Float32Array(pos), 3));
+  sculptGeo.setAttribute('aColor',
+    new THREE.BufferAttribute(colors, 3));
+  sculptGeo.setAttribute('aSize',
+    new THREE.BufferAttribute(sizes, 1));
+
+  sculptParticles = new THREE.Points(sculptGeo, createParticleMaterial());
+  scene.add(sculptParticles);
+
+  updateStatValue('sculptCount', SCULPT_DEFAULT.toLocaleString());
+}
+
+// ════════════════════════════════════════════════════════════
+//  雕塑粒子：图片浮雕
+// ════════════════════════════════════════════════════════════
+
+/**
+ * 从图片像素数据采样生成浮雕粒子
+ * 亮度 → Z 轴高度（亮部凸出，暗部凹陷）
+ */
+function sampleImageToParticles(img) {
+  // 最长边限制为 160px，控制粒子总数
+  const MAX_DIM = 160;
+  const aspect  = img.width / img.height;
+  const sW = aspect >= 1 ? MAX_DIM : Math.round(MAX_DIM * aspect);
+  const sH = aspect >= 1 ? Math.round(MAX_DIM / aspect) : MAX_DIM;
+
+  // 离屏 Canvas 读取像素
+  const offCanvas  = document.createElement('canvas');
+  offCanvas.width  = sW;
+  offCanvas.height = sH;
+  const offCtx     = offCanvas.getContext('2d');
+  offCtx.drawImage(img, 0, 0, sW, sH);
+  const pixels = offCtx.getImageData(0, 0, sW, sH).data;
+
+  // 按亮度筛选采样点（暗部稀疏化，减少粒子数）
+  const samples = [];
+  for (let py = 0; py < sH; py++) {
+    for (let px = 0; px < sW; px++) {
+      const idx = (py * sW + px) * 4;
+      const r   = pixels[idx]     / 255;
+      const g   = pixels[idx + 1] / 255;
+      const b   = pixels[idx + 2] / 255;
+      // 感知亮度（符合人眼响应曲线）
+      const brightness = 0.299 * r + 0.587 * g + 0.114 * b;
+      // 暗区按概率丢弃，降低粒子密度
+      if (brightness < 0.15 && Math.random() > brightness * 4) continue;
+      samples.push({ px, py, brightness });
+    }
+  }
+
+  // 超出上限时随机降采样
+  const MAX_P = 13000;
+  if (samples.length > MAX_P) {
+    for (let i = MAX_P; i < samples.length; i++) {
+      const j = Math.floor(Math.random() * (i + 1));
+      if (j < MAX_P) [samples[j], samples[i]] = [samples[i], samples[j]];
+    }
+    samples.length = MAX_P;
+  }
+
+  const count    = samples.length;
+  const pos      = new Float32Array(count * 3);
+  const colors   = new Float32Array(count * 3);
+  const sizes    = new Float32Array(count);
+  const SCULPT_W = 28;
+  const SCULPT_H = SCULPT_W / aspect;
+  const DEPTH    = 8;
+
+  for (let i = 0; i < count; i++) {
+    const { px, py, brightness } = samples[i];
+    // X/Y 对应图片坐标，居中布局
+    pos[i * 3]     = (px / sW - 0.5) * SCULPT_W;
+    pos[i * 3 + 1] = -(py / sH - 0.5) * SCULPT_H;
+    // Z 轴高度由亮度决定，加少量随机噪声
+    pos[i * 3 + 2] = (brightness - 0.3) * DEPTH + (Math.random() - 0.5) * 0.6;
+
+    const col = getDepthColor(brightness);
+    colors[i * 3]     = col.r;
+    colors[i * 3 + 1] = col.g;
+    colors[i * 3 + 2] = col.b;
+
+    sizes[i] = 0.8 + brightness * 1.8;
+  }
+
+  return { pos, colors, sizes, count };
+}
+
+/**
+ * 将新的图片粒子数据应用到场景
+ * 同步重建浮动数据（图片模式：仅 Z 轴浮动）
+ */
+function applySculptData({ pos, colors, sizes, count }) {
+  // 移除旧雕塑对象，释放 GPU 内存
+  if (sculptParticles) {
+    scene.remove(sculptParticles);
+    sculptGeo.dispose();
+  }
+
+  // 保存新的基准坐标
+  sculptBasePos = new Float32Array(pos);
+  sculptMode    = 'image';
+
+  // 生成图片模式浮动数据（Z 轴浮动）
+  sculptFloatData = buildImageFloatData(count);
+
+  sculptGeo = new THREE.BufferGeometry();
+  sculptGeo.setAttribute('position',
+    new THREE.BufferAttribute(new Float32Array(pos), 3));
+  sculptGeo.setAttribute('aColor',
+    new THREE.BufferAttribute(colors, 3));
+  sculptGeo.setAttribute('aSize',
+    new THREE.BufferAttribute(sizes, 1));
+
+  sculptParticles = new THREE.Points(sculptGeo, createParticleMaterial());
+  scene.add(sculptParticles);
+
+  updateStatValue('sculptCount', count.toLocaleString());
+}
+
+// ════════════════════════════════════════════════════════════
+//  浮动动画更新
+//
+//  每帧调用，根据时间和逐粒子参数计算当前位移：
+//    offset = amp * sin(freq * t + phase)
+//
+//  球体模式：offset 沿法线方向（ampX/ampY/ampZ 已包含方向）
+//  图片模式：offset 仅在 Z 轴（ampX = ampY = 0）
+//
+//  性能优化：
+//    - 直接操作 TypedArray，避免对象分配
+//    - 仅修改 position attribute，不重建几何
+//    - needsUpdate = true 通知 Three.js 上传 GPU
+// ════════════════════════════════════════════════════════════
+
+function updateSculptFloat(tSec) {
+  if (!sculptGeo || !sculptBasePos || !sculptFloatData) return;
+
+  const posAttr = sculptGeo.attributes.position;
+  const pos     = posAttr.array; // 直接引用底层 Float32Array
+  const base    = sculptBasePos;
+  const { phases, ampX, ampY, ampZ, freqs } = sculptFloatData;
+  const count   = pos.length / 3;
+
+  for (let i = 0; i < count; i++) {
+    const i3 = i * 3;
+    // 正弦波位移：每个粒子相位独立，呈现波浪韵律
+    const delta = Math.sin(freqs[i] * tSec + phases[i]);
+
+    pos[i3]     = base[i3]     + ampX[i] * delta;
+    pos[i3 + 1] = base[i3 + 1] + ampY[i] * delta;
+    pos[i3 + 2] = base[i3 + 2] + ampZ[i] * delta;
+  }
+
+  // 标记 position 需要同步到 GPU
+  posAttr.needsUpdate = true;
+}
+
+// ════════════════════════════════════════════════════════════
+//  图片处理流程（UI 层）
+// ════════════════════════════════════════════════════════════
+
+function processImageToParticles(file) {
+  showLoading('正在读取图片…', 10);
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      updateLoading('正在采样像素数据…', 40);
+      setTimeout(() => {
+        try {
+          const data = sampleImageToParticles(img);
+          updateLoading('正在构建粒子浮雕…', 75);
+          setTimeout(() => {
+            applySculptData(data);
+            updateLoading('完成 ✓', 100);
+            setTimeout(() => hideLoading(), 700);
+          }, 80);
+        } catch (err) {
+          console.error('粒子生成失败:', err);
+          hideLoading();
+        }
+      }, 50);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ════════════════════════════════════════════════════════════
+//  交互控制
+// ════════════════════════════════════════════════════════════
+
+const ctrl = {
+  autoRotate:  true,
+  isDragging:  false,
+  lastMouseX:  0,
+  lastMouseY:  0,
+  rotationY:   0,
+  rotationX:   0,
+  targetRotY:  0,
+  targetRotX:  0,
+  mouseNDC:    new THREE.Vector2(),
+  zoomDist:    55,
+  targetZoom:  55,
+  resumeTimer: null,
+};
+
+function initInteraction() {
+  const cvs = renderer.domElement;
+
+  // ── 鼠标拖拽旋转 ──
+  cvs.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    ctrl.isDragging = true;
+    ctrl.lastMouseX = e.clientX;
+    ctrl.lastMouseY = e.clientY;
+    cvs.style.cursor = 'grabbing';
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    ctrl.mouseNDC.x =  (e.clientX / window.innerWidth)  * 2 - 1;
+    ctrl.mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    if (!ctrl.isDragging) return;
+    const dx = e.clientX - ctrl.lastMouseX;
+    const dy = e.clientY - ctrl.lastMouseY;
+    ctrl.lastMouseX = e.clientX;
+    ctrl.lastMouseY = e.clientY;
+    ctrl.targetRotY += dx * 0.012;
+    ctrl.targetRotX += dy * 0.008;
+    // 限制仰角，防止翻转
+    ctrl.targetRotX = Math.max(-Math.PI * 0.45, Math.min(Math.PI * 0.45, ctrl.targetRotX));
+  });
+
+  window.addEventListener('mouseup', () => {
+    ctrl.isDragging = false;
+    cvs.style.cursor = 'default';
+    // 松手 1.5 秒后恢复自动旋转
+    if (ctrl.autoRotate) {
+      clearTimeout(ctrl.resumeTimer);
+      ctrl.resumeTimer = setTimeout(() => { ctrl.autoRotate = true; }, 1500);
+    }
+  });
+
+  // ── 滚轮缩放 ──
+  cvs.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    ctrl.targetZoom += e.deltaY * 0.05;
+    ctrl.targetZoom  = Math.max(10, Math.min(120, ctrl.targetZoom));
+  }, { passive: false });
+
+  // ── 图片上传 ──
+  document.getElementById('fileInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) processImageToParticles(file);
+    e.target.value = ''; // 允许重复上传同一文件
+  });
+
+  // ── 自动旋转开关 ──
+  const rotBtn = document.getElementById('autoRotBtn');
+  rotBtn.addEventListener('click', () => {
+    ctrl.autoRotate = !ctrl.autoRotate;
+    rotBtn.classList.toggle('is-active',  ctrl.autoRotate);
+    rotBtn.classList.toggle('is-paused', !ctrl.autoRotate);
+    rotBtn.setAttribute('aria-pressed', ctrl.autoRotate.toString());
+    rotBtn.setAttribute('data-tooltip', ctrl.autoRotate ? '自动旋转' : '已暂停');
+  });
+
+  // ── 触摸支持 ──
+  let lastTouchX = 0, lastTouchY = 0, lastTouchDist = 0;
+
+  cvs.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+      ctrl.isDragging = true;
+      lastTouchX = e.touches[0].clientX;
+      lastTouchY = e.touches[0].clientY;
+    } else if (e.touches.length === 2) {
+      lastTouchDist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+    }
+    e.preventDefault();
+  }, { passive: false });
+
+  cvs.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 1 && ctrl.isDragging) {
+      const dx = e.touches[0].clientX - lastTouchX;
+      const dy = e.touches[0].clientY - lastTouchY;
+      lastTouchX = e.touches[0].clientX;
+      lastTouchY = e.touches[0].clientY;
+      ctrl.targetRotY += dx * 0.015;
+      ctrl.targetRotX += dy * 0.010;
+      ctrl.targetRotX = Math.max(-Math.PI * 0.45, Math.min(Math.PI * 0.45, ctrl.targetRotX));
+    } else if (e.touches.length === 2) {
+      const dist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      ctrl.targetZoom -= (dist - lastTouchDist) * 0.15;
+      ctrl.targetZoom  = Math.max(10, Math.min(120, ctrl.targetZoom));
+      lastTouchDist    = dist;
+    }
+    e.preventDefault();
+  }, { passive: false });
+
+  cvs.addEventListener('touchend', () => { ctrl.isDragging = false; });
+}
+
+// ════════════════════════════════════════════════════════════
+//  动画主循环
+//  执行顺序：
+//    1. 计算当前时间（秒）
+//    2. 更新雕塑浮动位移
+//    3. 平滑插值旋转角度
+//    4. 平滑插值相机缩放
+//    5. 渲染帧
+// ════════════════════════════════════════════════════════════
+
+const startTime = Date.now();
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  // 当前运行时间（秒），传入浮动计算
+  const tSec = (Date.now() - startTime) * 0.001;
+
+  // ── 1. 更新雕塑粒子浮动位移 ──
+  // 仅修改 position attribute，不重建几何，保持 60fps
+  updateSculptFloat(tSec);
+
+  // ── 2. 雕塑旋转（自动 + 手动平滑插值）──
+  if (ctrl.autoRotate && !ctrl.isDragging) {
+    // 自动旋转：Y 轴匀速慢转
+    ctrl.targetRotY += 0.003;
+    // X 轴轻微正弦摆动，产生俯仰韵律
+    ctrl.targetRotX  = Math.sin(tSec * 0.3) * 0.18;
+  }
+  // lerp 平滑跟随，避免跳变
+  ctrl.rotationY += (ctrl.targetRotY - ctrl.rotationY) * 0.08;
+  ctrl.rotationX += (ctrl.targetRotX - ctrl.rotationX) * 0.08;
+
+  if (sculptParticles) {
+    sculptParticles.rotation.y = ctrl.rotationY;
+    sculptParticles.rotation.x = ctrl.rotationX;
+  }
+
+  // ── 3. 相机缩放平滑插值 ──
+  ctrl.zoomDist += (ctrl.targetZoom - ctrl.zoomDist) * 0.1;
+  camera.position.z = ctrl.zoomDist;
+
+  renderer.render(scene, camera);
+}
+
+// ════════════════════════════════════════════════════════════
+//  UI 工具函数
+// ════════════════════════════════════════════════════════════
+
+/** 更新统计数值并触发高亮动画 */
+function updateStatValue(id, value) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = value;
+  el.classList.remove('updated');
+  void el.offsetWidth; // 强制重排以重置动画
+  el.classList.add('updated');
+  setTimeout(() => el.classList.remove('updated'), 800);
+}
+
+/** 显示加载遮罩 */
+function showLoading(text, progress) {
+  document.getElementById('loadingOverlay').classList.add('is-visible');
+  updateLoading(text, progress);
+}
+
+/** 更新加载文字和进度条 */
+function updateLoading(text, progress) {
+  const textEl = document.getElementById('loadingText');
+  const fillEl = document.getElementById('progressFill');
+  if (textEl) textEl.textContent = text;
+  if (fillEl) fillEl.style.width = `${progress}%`;
+}
+
+/** 隐藏加载遮罩并重置进度条 */
+function hideLoading() {
+  document.getElementById('loadingOverlay').classList.remove('is-visible');
+  setTimeout(() => {
+    const fillEl = document.getElementById('progressFill');
+    if (fillEl) fillEl.style.width = '0%';
+  }, 400);
+}
+
+// ════════════════════════════════════════════════════════════
+//  程序入口
+// ════════════════════════════════════════════════════════════
+
+(function main() {
+  // 初始化 Three.js 场景
+  initScene();
+  // 创建默认球体雕塑（含浮动数据）
+  initSculptParticles();
+  // 绑定交互事件
+  initInteraction();
+  // 启动渲染循环
+  animate();
+
+  // 初始化旋转按钮状态
+  document.getElementById('autoRotBtn').classList.add('is-active');
+
+  console.log(
+    '%c✦ 粒子雕塑 v2.1 已启动',
+    'color:#A855F7;font-size:14px;font-weight:600;font-family:system-ui;'
+  );
+  console.log(
+    '%c浮动效果：球体模式=法线方向，图片模式=Z轴方向，每粒子随机相位',
+    'color:#6C5CE7;font-size:11px;font-family:system-ui;'
+  );
+})();
+</script>
+</body>
+</html>

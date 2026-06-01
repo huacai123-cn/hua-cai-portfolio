@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星河流光 · 粒子漩涡</title>
+<style>
+  /* ── 全局重置与基础样式 ── */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    overflow: hidden;
+    font-family: 'Courier New', monospace;
+  }
+
+  /* WebGL 主画布 */
+  #glCanvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: none; /* 隐藏系统光标，用自定义黑洞光标代替 */
+  }
+
+  /* ── 自定义光标：黑洞 ── */
+  #cursor {
+    position: fixed;
+    pointer-events: none;
+    z-index: 100;
+    transform: translate(-50%, -50%);
+    transition: width 0.2s, height 0.2s, opacity 0.2s;
+  }
+
+  #cursor .ring {
+    position: absolute;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    top: 50%; left: 50%;
+  }
+
+  #cursor .ring-outer {
+    width: 40px; height: 40px;
+    border: 1px solid rgba(180, 120, 255, 0.5);
+    animation: spin 3s linear infinite;
+  }
+
+  #cursor .ring-mid {
+    width: 24px; height: 24px;
+    border: 1px solid rgba(255, 100, 200, 0.7);
+    animation: spin-rev 2s linear infinite;
+  }
+
+  #cursor .ring-inner {
+    width: 8px; height: 8px;
+    background: radial-gradient(circle, #fff 0%, rgba(180,100,255,0.8) 60%, transparent 100%);
+    box-shadow: 0 0 8px 2px rgba(180, 100, 255, 0.8);
+  }
+
+  @keyframes spin {
+    from { transform: translate(-50%,-50%) rotate(0deg); }
+    to   { transform: translate(-50%,-50%) rotate(360deg); }
+  }
+  @keyframes spin-rev {
+    from { transform: translate(-50%,-50%) rotate(0deg); }
+    to   { transform: translate(-50%,-50%) rotate(-360deg); }
+  }
+
+  /* ── UI 信息面板 ── */
+  #ui {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    pointer-events: none;
+    z-index: 50;
+    padding: 20px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  .ui-left h1 {
+    font-size: 0.8rem;
+    letter-spacing: 0.4em;
+    color: rgba(200, 150, 255, 0.7);
+    font-weight: normal;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .ui-left p {
+    font-size: 0.55rem;
+    letter-spacing: 0.2em;
+    color: rgba(255,255,255,0.2);
+  }
+
+  .ui-right {
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .stat {
+    font-size: 0.55rem;
+    letter-spacing: 0.15em;
+    color: rgba(180, 140, 255, 0.5);
+  }
+
+  .stat span {
+    color: rgba(220, 180, 255, 0.8);
+  }
+
+  /* ── 底部提示 ── */
+  #hints {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 24px;
+    pointer-events: none;
+    z-index: 50;
+  }
+
+  .hint {
+    font-size: 0.5rem;
+    letter-spacing: 0.2em;
+    color: rgba(255,255,255,0.2);
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .hint kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 2px;
+    font-family: inherit;
+    font-size: inherit;
+    color: rgba(200,160,255,0.5);
+    margin-right: 4px;
+  }
+
+  /* 加载提示 */
+  #loading {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    z-index: 200;
+    transition: opacity 0.8s;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  #loading p {
+    font-size: 0.65rem;
+    letter-spacing: 0.4em;
+    color: rgba(180,120,255,0.7);
+    text-transform: uppercase;
+    animation: blink 1.2s infinite;
+  }
+
+  .load-bar {
+    width: 160px;
+    height: 2px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 1px;
+    overflow: hidden;
+  }
+
+  .load-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #7b2fff, #ff00cc);
+    animation: load 1.5s ease-out forwards;
+  }
+
+  @keyframes load {
+    from { width: 0; }
+    to   { width: 100%; }
+  }
+
+  @keyframes blink {
+    0%,100% { opacity: 1; }
+    50%      { opacity: 0.4; }
+  }
+</style>
+</head>
+<body>
+
+<!-- WebGL 主画布 -->
+<canvas id="glCanvas"></canvas>
+
+<!-- 自定义黑洞光标 -->
+<div id="cursor">
+  <div class="ring ring-outer"></div>
+  <div class="ring ring-mid"></div>
+  <div class="ring ring-inner"></div>
+</div>
+
+<!-- 顶部 UI -->
+<div id="ui">
+  <div class="ui-left">
+    <h1>GALAXY VORTEX</h1>
+    <p>星河流光粒子漩涡系统</p>
+  </div>
+  <div class="ui-right">
+    <div class="stat">PARTICLES <span id="statParticles">0</span></div>
+    <div class="stat">FPS <span id="statFps">--</span></div>
+    <div class="stat">ZOOM <span id="statZoom">1.00×</span></div>
+  </div>
+</div>
+
+<!-- 底部操作提示 -->
+<div id="hints">
+  <div class="hint"><kbd>MOVE</kbd>引力黑洞</div>
+  <div class="hint"><kbd>SCROLL</kbd>缩放视野</div>
+  <div class="hint"><kbd>CLICK</kbd>引力爆发</div>
+  <div class="hint"><kbd>R</kbd>重置漩涡</div>
+</div>
+
+<!-- 加载遮罩 -->
+<div id="loading">
+  <p>INITIALIZING GALAXY MATRIX</p>
+  <div class="load-bar"><div class="load-fill"></div></div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════
+     顶点着色器（Vertex Shader）
+     职责：
+       1. 接收每个粒子的"种子属性"（初始角度、半径、旋臂归属等）
+       2. 在 GPU 上计算当前帧的粒子世界坐标
+       3. 根据物理状态（速度、到中心距离）输出颜色和尺寸给片元着色器
+════════════════════════════════════════════════════════ -->
+<script id="vertexShader" type="x-shader/x-vertex">
+  /* ── Uniform 变量：由 JavaScript 每帧传入 ── */
+  uniform float u_time;         /* 全局时间（秒） */
+  uniform vec2  u_resolution;   /* 画布分辨率（像素） */
+  uniform vec2  u_mouse;        /* 归一化鼠标坐标 [-1, 1] */
+  uniform float u_mouseStrength;/* 引力强度（0~1，点击增强） */
+  uniform float u_zoom;         /* 缩放倍数 */
+  uniform float u_reset;        /* 重置混合系数（0=正常, 1=爆炸散开） */
+
+  /* ── Attribute 变量：每个粒子独有的静态种子属性 ── */
+  attribute float a_seed;       /* 随机种子 [0, 1] */
+  attribute float a_arm;        /* 所属旋臂编号 [0, 1, 2, 3] */
+  attribute float a_radius;     /* 初始轨道半径 [0, 1] */
+  attribute float a_phase;      /* 初始相位偏移（决定粒子在旋臂中的前后位置） */
+
+  /* ── Varying 变量：传递给片元着色器 ── */
+  varying vec3  v_color;        /* 计算出的粒子颜色 RGB */
+  varying float v_alpha;        /* 粒子透明度 */
+  varying float v_speed;        /* 当前速度（用于颜色调制） */
+
+  /* ── 工具函数：HSL → RGB 颜色空间转换 ── */
+  /* 参数：h=色相[0,1], s=饱和度[0,1], l=亮度[0,1] */
+  vec3 hsl2rgb(float h, float s, float l) {
+    float r, g, b;
+    if (s == 0.0) {
+      r = g = b = l; /* 无饱和度时为灰色 */
+    } else {
+      /* 根据 HSL 公式推导出 p, q 辅助值 */
+      float q = l < 0.5 ? l * (1.0 + s) : l + s - l * s;
+      float p = 2.0 * l - q;
+      /* 定义色相到RGB分量的辅助函数（内联展开） */
+      float t_r = h + 1.0/3.0;
+      float t_g = h;
+      float t_b = h - 1.0/3.0;
+      /* 对三个分量分别计算 */
+      t_r = fract(t_r); /* 保持在[0,1]区间 */
+      t_g = fract(t_g);
+      t_b = fract(t_b);
+      r = t_r < 1.0/6.0 ? p+(q-p)*6.0*t_r :
+          t_r < 0.5      ? q :
+          t_r < 2.0/3.0  ? p+(q-p)*(2.0/3.0-t_r)*6.0 : p;
+      g = t_g < 1.0/6.0 ? p+(q-p)*6.0*t_g :
+          t_g < 0.5      ? q :
+          t_g < 2.0/3.0  ? p+(q-p)*(2.0/3.0-t_g)*6.0 : p;
+      b = t_b < 1.0/6.0 ? p+(q-p)*6.0*t_b :
+          t_b < 0.5      ? q :
+          t_b < 2.0/3.0  ? p+(q-p)*(2.0/3.0-t_b)*6.0 : p;
+    }
+    return vec3(r, g, b);
+  }
+
+  /* ── 伪随机函数：基于种子生成 [0, 1] 随机值 ── */
+  float random(float seed, float offset) {
+    return fract(sin(seed * 127.1 + offset * 311.7) * 43758.5453);
+  }
+
+  void main() {
+
+    /* ── 1. 从种子派生粒子个体属性 ─────────────────────── */
+    float lifeOffset  = random(a_seed, 0.0);  /* 生命周期偏移，让粒子不同步 */
+    float noiseAmp    = random(a_seed, 1.0) * 0.08 + 0.01; /* 轨道噪声幅度 */
+    float noiseFrq    = random(a_seed, 2.0) * 3.0 + 1.0;   /* 噪声频率 */
+    float baseSpeed   = random(a_seed, 3.0) * 0.3 + 0.7;   /* 基础角速度系数 */
+    float radialDrift = (random(a_seed, 4.0) - 0.5) * 0.12;/* 径向漂移量 */
+
+    /* ── 2. 漩涡物理：计算粒子在旋臂中的坐标 ───────────── */
+    /* 
+       银河模型：
+       - 旋臂角度 = 初始相位 + 旋臂编号×(2π/旋臂数) + 对数螺旋偏移
+       - 对数螺旋公式：θ = k × ln(r)，使外圈旋转更慢，形成自然弯曲旋臂
+    */
+    float armCount    = 4.0;                       /* 旋臂数量 */
+    float armOffset   = a_arm * (6.28318 / armCount); /* 各旋臂的初始角度偏移 */
+
+    /* 角速度随半径递减（开普勒轨道近似：内圈快，外圈慢） */
+    float angularVel  = baseSpeed / (a_radius * 0.8 + 0.3);
+
+    /* 对数螺旋系数：控制旋臂弯曲程度 */
+    float spiralK     = 1.8;
+    float spiralAngle = spiralK * log(a_radius * 0.9 + 0.1);
+
+    /* 当前时间对应的轨道角度 */
+    float angle = a_phase                          /* 初始相位（决定旋臂密度分布） */
+                + armOffset                        /* 旋臂归属偏移 */
+                + spiralAngle                      /* 对数螺旋弯曲 */
+                + angularVel * u_time;             /* 随时间旋转 */
+
+    /* 添加轨道噪声（让粒子不完全规则，模拟真实星云扰动） */
+    float noise = sin(noiseFrq * angle + u_time * 0.3 + lifeOffset * 6.28) * noiseAmp;
+    float r     = a_radius + noise + radialDrift;  /* 最终轨道半径 */
+    r           = clamp(r, 0.005, 1.0);            /* 防止粒子跑出画布 */
+
+    /* 转为笛卡尔坐标（归一化空间，中心为原点） */
+    vec2 basePos = vec2(cos(angle), sin(angle)) * r;
+
+    /* ── 3. 鼠标引力计算 ────────────────────────────────── */
+    /*
+       引力模型：
+       - 计算粒子到鼠标的方向向量
+       - 引力随距离平方衰减（牛顿万有引力近似）
+       - 用平滑步进函数限制影响范围，避免粒子直接飞进黑洞
+    */
+    vec2  toMouse    = u_mouse - basePos;          /* 指向鼠标的向量 */
+    float distMouse  = length(toMouse);            /* 到鼠标的距离 */
+    float gravRadius = 0.6;                        /* 引力影响半径 */
+    
+    /* 引力强度：距离越近越强，但有最小距离限制防止奇点 */
+    float gravForce  = u_mouseStrength
+                     * smoothstep(gravRadius, 0.0, distMouse)  /* 范围平滑衰减 */
+                     * (1.0 / (distMouse * distMouse * 8.0 + 0.1)); /* 平方反比 */
+    gravForce        = clamp(gravForce, 0.0, 0.4); /* 限制最大拉力 */
+
+    /* 将粒子向鼠标偏移（归一化方向 × 强度） */
+    vec2 gravOffset  = normalize(toMouse + vec2(0.0001)) * gravForce;
+
+    /* ── 4. 最终位置合成 ────────────────────────────────── */
+    vec2 finalPos = basePos + gravOffset;
+
+    /* 应用缩放（以中心为锚点缩放） */
+    finalPos *= u_zoom;
+
+    /* 修正宽高比（WebGL 坐标空间是正方形，需要还原屏幕比例） */
+    float aspect  = u_resolution.x / u_resolution.y;
+    finalPos.x   /= aspect;
+
+    /* 输出裁剪坐标（WebGL 标准坐标范围 [-1, 1]） */
+    gl_Position   = vec4(finalPos, 0.0, 1.0);
+
+    /* ── 5. 粒子尺寸计算 ────────────────────────────────── */
+    /*
+       尺寸规则：
+       - 靠近中心的粒子更亮更大（核球效果）
+       - 被引力吸引的粒子稍微变大（聚焦效果）
+       - 基础尺寸有随机扰动
+    */
+    float coreGlow   = smoothstep(0.4, 0.0, a_radius) * 2.0; /* 核心光晕加成 */
+    float gravGlow   = gravForce * 6.0;                       /* 引力聚焦加成 */
+    float baseSize   = random(a_seed, 5.0) * 1.5 + 1.0;      /* 随机基础尺寸 */
+    gl_PointSize     = (baseSize + coreGlow + gravGlow) * u_zoom;
+    gl_PointSize     = clamp(gl_PointSize, 0.5, 6.0);
+
+    /* ── 6. 颜色计算（HSL 色彩空间） ────────────────────── */
+    /*
+       色彩方案：
+       - 靠近中心（r小）：蓝紫色（色相 0.65~0.75）
+       - 旋臂中段（r中）：品红（色相 0.85~0.95）
+       - 旋臂末端（r大）：青色（色相 0.45~0.55）
+       - 速度越高（被引力拉扯）：偏白偏亮
+    */
+    float hueCore    = 0.70; /* 中心色相：蓝紫 */
+    float hueMid     = 0.88; /* 中段色相：品红 */
+    float hueOuter   = 0.50; /* 外圈色相：青色 */
+
+    /* 根据半径在三个颜色锚点间插值 */
+    float hue;
+    if (a_radius < 0.4) {
+      /* 核心到中段：蓝紫 → 品红 */
+      hue = mix(hueCore, hueMid, a_radius / 0.4);
+    } else {
+      /* 中段到外圈：品红 → 青色 */
+      hue = mix(hueMid, hueOuter, (a_radius - 0.4) / 0.6);
+    }
+
+    /* 引力作用下颜色偏移（被吸引时偏暖色） */
+    hue += gravForce * 0.15;
+
+    /* 旋臂扰动：让不同旋臂有细微色相差异 */
+    hue += a_arm * 0.03;
+    hue = fract(hue); /* 保持色相在环形空间 */
+
+    /* 饱和度：中心略低（白核效果），外圈饱和 */
+    float sat = mix(0.6, 1.0, a_radius * 0.7 + 0.3);
+
+    /* 亮度：中心亮，外圈暗，引力加亮 */
+    float lum = mix(0.75, 0.45, a_radius) + gravForce * 0.3 + coreGlow * 0.1;
+    lum       = clamp(lum, 0.3, 0.9);
+
+    /* 记录当前速度（用于外部调制，同时用于透明度） */
+    v_speed = angularVel + gravForce * 2.0;
+
+    /* 颜色 HSL → RGB 转换 */
+    v_color = hsl2rgb(hue, sat, lum);
+
+    /* ── 7. 透明度计算 ───────────────────────────────────── */
+    /*
+       透明度规则：
+       - 外圈粒子逐渐淡出（星系边缘模糊感）
+       - 生命周期闪烁（用正弦函数产生呼吸感）
+       - 旋臂中的粒子更不透明
+    */
+    float lifeFlicker = sin(u_time * (1.5 + lifeOffset * 2.0) + lifeOffset * 6.28) * 0.15 + 0.85;
+    float edgeFade    = smoothstep(1.0, 0.5, a_radius);  /* 边缘淡出 */
+    v_alpha           = lifeFlicker * edgeFade * (0.4 + random(a_seed, 6.0) * 0.6);
+    v_alpha           = clamp(v_alpha, 0.0, 1.0);
+  }
+</script>
+
+
+<!-- ═══════════════════════════════════════════════════════
+     片元着色器（Fragment Shader）
+     职责：
+       1. 接收顶点着色器插值传来的颜色和透明度
+       2. 将每个粒子渲染为柔和的圆形光点（而非方块）
+       3. 添加中心高光，模拟星光衍射效果
+════════════════════════════════════════════════════════ -->
+<script id="fragmentShader" type="x-shader/x-fragment">
+  precision mediump float; /* 使用中等精度，兼顾性能与质量 */
+
+  /* 从顶点着色器接收的插值变量 */
+  varying vec3  v_color; /* 粒子颜色 RGB */
+  varying float v_alpha; /* 粒子透明度 */
+  varying float v_speed; /* 粒子速度（用于高光增强） */
+
+  void main() {
+    /*
+       gl_PointCoord：WebGL 内置变量
+       表示当前片元在点精灵（Point Sprite）内的坐标，范围 [0, 1]
+       原点在左上角，我们需要将其转换到以中心为原点的 [-1, 1] 空间
+    */
+    vec2 coord  = gl_PointCoord * 2.0 - 1.0; /* 中心化坐标 */
+    float dist  = length(coord);              /* 到粒子中心的距离 */
+
+    /* ── 丢弃圆形区域外的片元（将方形点精灵裁剪为圆形） ── */
+    if (dist > 1.0) discard;
+
+    /* ── 柔和圆形光点：使用高斯衰减函数 ── */
+    /*
+       exp(-x²×k) 是高斯函数，k越大衰减越快（粒子越小越集中）
+       这比简单的线性衰减更接近真实星光的柔和光晕感
+    */
+    float glow      = exp(-dist * dist * 3.0); /* 外层柔和光晕 */
+    float core      = exp(-dist * dist * 12.0);/* 内层亮核 */
+
+    /* ── 综合光强 ── */
+    float intensity = glow * 0.7 + core * 0.8;
+
+    /* ── 中心高光：模拟星光衍射 ── */
+    /* 靠近中心时加入一个蓝白色高光，产生星星闪烁感 */
+    vec3  starLight = vec3(0.85, 0.9, 1.0) * core * v_speed * 0.3;
+
+    /* ── 最终颜色合成 ── */
+    vec3  finalColor = v_color * intensity + starLight;
+    float finalAlpha = v_alpha * intensity;
+
+    /* 输出最终像素颜色（预乘 Alpha，适合加法混合模式） */
+    gl_FragColor = vec4(finalColor * finalAlpha, finalAlpha);
+  }
+</script>
+
+
+<!-- ═══════════════════════════════════════════════════════
+     JavaScript 主逻辑
+     管线流程：
+       1. 初始化 WebGL 上下文
+       2. 编译着色器程序
+       3. 生成粒子种子数据并上传至 GPU 缓冲区
+       4. 设置渲染状态（混合模式等）
+       5. 每帧更新 Uniform 变量并执行绘制调用
+       6. 处理用户输入（鼠标、滚轮、键盘）
+════════════════════════════════════════════════════════ -->
+<script>
+// ════════════════════════════════════════════════════════
+// 第一部分：配置参数
+// ════════════════════════════════════════════════════════
+
+const CONFIG = {
+  PARTICLE_COUNT : 8000,  /* 粒子总数 */
+  ARM_COUNT      : 4,     /* 旋臂数量 */
+  /* 旋臂密度分布：中心密，外圈稀（指数分布近似） */
+  RADIUS_BIAS    : 1.8,   /* 越大粒子越集中在中心 */
+};
+
+// ════════════════════════════════════════════════════════
+// 第二部分：全局状态
+// ════════════════════════════════════════════════════════
+
+/* WebGL 上下文与着色器程序 */
+let gl, program;
+
+/* Uniform 变量位置缓存（避免每帧重复查询） */
+let uniforms = {};
+
+/* 模拟状态 */
+let startTime     = Date.now();      /* 启动时间戳 */
+let mouseX        = 0.0;            /* 归一化鼠标 X [-1, 1] */
+let mouseY        = 0.0;            /* 归一化鼠标 Y [-1, 1] */
+let mouseStrength = 0.0;            /* 当前引力强度 */
+let mouseActive   = false;          /* 鼠标是否在画布内 */
+let clickBurst    = 0.0;            /* 点击引力爆发值 */
+let zoom          = 1.0;            /* 当前缩放倍数 */
+let resetMix      = 0.0;            /* 重置动画混合系数 */
+
+/* FPS 统计 */
+let lastFrameTime = 0;
+let fpsSmooth     = 60;
+
+
+// ════════════════════════════════════════════════════════
+// 第三部分：WebGL 初始化
+// ════════════════════════════════════════════════════════
+
+function initWebGL() {
+  const canvas = document.getElementById('glCanvas');
+
+  /* 获取 WebGL 上下文（优先 WebGL2，回退 WebGL1） */
+  gl = canvas.getContext('webgl', {
+    alpha             : false,  /* 不透明背景（提升性能） */
+    antialias         : false,  /* 关闭抗锯齿（粒子不需要） */
+    premultipliedAlpha: true,   /* 预乘 Alpha，与着色器输出匹配 */
+  });
+
+  if (!gl) {
+    alert('您的浏览器不支持 WebGL，请使用现代浏览器。');
+    return false;
+  }
+
+  /* 调整画布分辨率以匹配设备像素比（高清屏适配） */
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  return true;
+}
+
+/* 调整 Canvas 尺寸 */
+function resizeCanvas() {
+  const canvas = document.getElementById('glCanvas');
+  const dpr    = window.devicePixelRatio || 1;
+  canvas.width  = window.innerWidth  * dpr;
+  canvas.height = window.innerHeight * dpr;
+  if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
+}
+
+
+// ════════════════════════════════════════════════════════
+// 第四部分：着色器编译与链接
+// ════════════════════════════════════════════════════════
+
+/**
+ * 编译单个着色器
+ * @param {string} source  GLSL 源码
+ * @param {number} type    gl.VERTEX_SHADER 或 gl.FRAGMENT_SHADER
+ */
+function compileShader(source, type) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+
+  /* 检查编译错误 */
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const typeName = type === gl.VERTEX_SHADER ? '顶点' : '片元';
+    console.error(`${typeName}着色器编译失败：`, gl.getShaderInfoLog(shader));
+    gl.deleteShader(shader);
+    return null;
+  }
+  return shader;
+}
+
+/**
+ * 创建并链接着色器程序
+ */
+function createProgram() {
+  /* 从 <script> 标签中读取着色器源码 */
+  const vsSource = document.getElementById('vertexShader').textContent;
+  const fsSource = document.getElementById('fragmentShader').textContent;
+
+  const vs = compileShader(vsSource, gl.VERTEX_SHADER);
+  const fs = compileShader(fsSource, gl.FRAGMENT_SHADER);
+  if (!vs || !fs) return false;
+
+  /* 创建程序并链接两个着色器 */
+  program = gl.createProgram();
+  gl.attachShader(program, vs);
+  gl.attachShader(program, fs);
+  gl.linkProgram(program);
+
+  /* 检查链接错误 */
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    console.error('着色器程序链接失败：', gl.getProgramInfoLog(program));
+    return false;
+  }
+
+  gl.useProgram(program);
+
+  /* ── 缓存所有 Uniform 位置（避免每帧重复 getUniformLocation） ── */
+  uniforms.time          = gl.getUniformLocation(program, 'u_time');
+  uniforms.resolution    = gl.getUniformLocation(program, 'u_resolution');
+  uniforms.mouse         = gl.getUniformLocation(program, 'u_mouse');
+  uniforms.mouseStrength = gl.getUniformLocation(program, 'u_mouseStrength');
+  uniforms.zoom          = gl.getUniformLocation(program, 'u_zoom');
+  uniforms.reset         = gl.getUniformLocation(program, 'u_reset');
+
+  return true;
+}
+
+
+// ════════════════════════════════════════════════════════
+// 第五部分：粒子数据生成与 GPU 上传
+// ════════════════════════════════════════════════════════
+
+/**
+ * 生成所有粒子的静态种子属性，上传到 GPU 缓冲区
+ * 
+ * 每个粒子有 4 个属性：seed, arm, radius, phase
+ * 这些数据只上传一次（STATIC_DRAW），GPU 每帧从中读取
+ */
+function createParticles() {
+  const N    = CONFIG.PARTICLE_COUNT;
+  const arms = CONFIG.ARM_COUNT;
+
+  /* 四个属性各一个 Float32Array */
+  const seeds   = new Float32Array(N);
+  const armData  = new Float32Array(N);
+  const radii    = new Float32Array(N);
+  const phases   = new Float32Array(N);
+
+  for (let i = 0; i < N; i++) {
+
+    /* 随机种子：唯一标识每个粒子 */
+    seeds[i] = Math.random();
+
+    /* 旋臂归属：均匀分布到各旋臂 */
+    armData[i] = Math.floor(Math.random() * arms);
+
+    /*
+       半径分布：使用指数分布，模拟银河中心密度更高的特性
+       uniform [0,1] → -ln(1-u)/bias → clamp
+    */
+    const u = Math.random() * 0.9999; /* 避免 ln(0) */
+    const r = -Math.log(1.0 - u) / CONFIG.RADIUS_BIAS;
+    radii[i] = Math.min(r, 1.0);     /* 限制在 [0, 1] */
+
+    /*
+       相位分布：非均匀，旋臂中段密度更高
+       通过 beta 分布近似实现（多个 uniform 求和）
+    */
+    const p1 = Math.random();
+    const p2 = Math.random();
+    const p3 = Math.random();
+    /* 三个随机数求和再归一化，产生中段密度更高的分布 */
+    phases[i] = ((p1 + p2 + p3) / 3.0) * Math.PI * 0.8;
+  }
+
+  /* ── 创建并上传 VBO（顶点缓冲对象） ── */
+  uploadAttribute('a_seed',   seeds,   1);
+  uploadAttribute('a_arm',    armData,  1);
+  uploadAttribute('a_radius', radii,   1);
+  uploadAttribute('a_phase',  phases,  1);
+}
+
+/**
+ * 创建 WebGL 缓冲区，上传数据，绑定到 Attribute
+ * @param {string}       name   着色器中的 attribute 名称
+ * @param {Float32Array} data   数据数组
+ * @param {number}       size   每个顶点的分量数（1=float, 2=vec2, 等）
+ */
+function uploadAttribute(name, data, size) {
+  const location = gl.getAttribLocation(program, name);
+  if (location < 0) {
+    console.warn(`Attribute "${name}" 未找到，可能被着色器优化掉了`);
+    return;
+  }
+
+  /* 创建缓冲区对象 */
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+
+  /* 上传数据（STATIC_DRAW = 数据不变，只写入一次） */
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+
+  /* 告诉 WebGL 如何读取这个缓冲区 */
+  gl.vertexAttribPointer(
+    location,   /* attribute 位置 */
+    size,       /* 每个顶点的分量数 */
+    gl.FLOAT,   /* 数据类型 */
+    false,      /* 不归一化 */
+    0,          /* stride: 0 = 紧密排列 */
+    0           /* offset: 从头开始 */
+  );
+
+  /* 启用这个 Attribute（默认是禁用的） */
+  gl.enableVertexAttribArray(location);
+}
+
+
+// ════════════════════════════════════════════════════════
+// 第六部分：渲染状态设置
+// ════════════════════════════════════════════════════════
+
+function setupRenderState() {
+  /* 设置背景清除色（深空黑） */
+  gl.clearColor(0.005, 0.005, 0.012, 1.0);
+
+  /*
+     启用 Alpha 混合（叠加模式）
+     srcFactor=ONE, dstFactor=ONE_MINUS_SRC_ALPHA
+     适合预乘 Alpha 的加法混合：粒子叠加在一起会变亮，产生发光效果
+  */
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+  /* 禁用深度测试（2D 粒子系统不需要） */
+  gl.disable(gl.DEPTH_TEST);
+}
+
+
+// ════════════════════════════════════════════════════════
+// 第七部分：主渲染循环
+// ════════════════════════════════════════════════════════
+
+function render(timestamp) {
+  /* ── FPS 计算 ── */
+  const dt       = timestamp - lastFrameTime;
+  lastFrameTime  = timestamp;
+  fpsSmooth      = fpsSmooth * 0.92 + (1000 / Math.max(dt, 1)) * 0.08;
+
+  /* ── 状态更新 ── */
+  /* 引力强度平滑过渡（鼠标进出画布时平滑开关） */
+  const targetStrength = mouseActive ? (1.0 + clickBurst) : 0.0;
+  mouseStrength = mouseStrength + (targetStrength - mouseStrength) * 0.08;
+
+  /* 点击爆发衰减 */
+  clickBurst = Math.max(0, clickBurst - 0.04);
+
+  /* 获取当前时间（秒） */
+  const time = (Date.now() - startTime) / 1000.0;
+
+  /* ── 清除画布 ── */
+  gl.clear(gl.COLOR_BUFFER_BIT);
+
+  /* ── 更新所有 Uniform 变量（每帧必须传入最新值） ── */
+  const canvas = document.getElementById('glCanvas');
+
+  /* 传入时间（驱动粒子运动） */
+  gl.uniform1f(uniforms.time, time);
+
+  /* 传入画布分辨率（用于宽高比修正） */
+  gl.uniform2f(uniforms.resolution, canvas.width, canvas.height);
+
+  /* 传入鼠标位置（归一化 [-1, 1] 坐标） */
+  gl.uniform2f(uniforms.mouse, mouseX, mouseY);
+
+  /* 传入引力强度 */
+  gl.uniform1f(uniforms.mouseStrength, mouseStrength);
+
+  /* 传入缩放系数 */
+  gl.uniform1f(uniforms.zoom, zoom);
+
+  /* 传入重置系数 */
+  gl.uniform1f(uniforms.reset, resetMix);
+
+  /*
+     执行绘制调用：
+     - gl.POINTS：每个顶点渲染为一个点精灵（Point Sprite）
+     - 从顶点 0 开始，绘制 PARTICLE_COUNT 个粒子
+  */
+  gl.drawArrays(gl.POINTS, 0, CONFIG.PARTICLE_COUNT);
+
+  /* ── 更新 HUD ── */
+  updateHUD();
+
+  /* ── 请求下一帧 ── */
+  requestAnimationFrame(render);
+}
+
+/* 更新 UI 显示 */
+function updateHUD() {
+  document.getElementById('statParticles').textContent =
+    CONFIG.PARTICLE_COUNT.toLocaleString();
+  document.getElementById('statFps').textContent =
+    Math.round(fpsSmooth);
+  document.getElementById('statZoom').textContent =
+    zoom.toFixed(2) + '×';
+}
+
+
+// ════════════════════════════════════════════════════════
+// 第八部分：用户交互处理
+// ════════════════════════════════════════════════════════
+
+function setupInteraction() {
+  const canvas = document.getElementById('glCanvas');
+  const cursor = document.getElementById('cursor');
+
+  /* ── 鼠标移动：更新自定义光标位置和归一化坐标 ── */
+  window.addEventListener('mousemove', e => {
+    /* 更新自定义光标位置 */
+    cursor.style.left = e.clientX + 'px';
+    cursor.style.top  = e.clientY + 'px';
+
+    /*
+       将屏幕像素坐标转换为 WebGL 归一化坐标 [-1, 1]
+       注意：WebGL Y 轴向上为正，屏幕 Y 轴向下为正，需要翻转
+    */
+    mouseX = (e.clientX / window.innerWidth)  *  2.0 - 1.0;
+    mouseY = (e.clientY / window.innerHeight) * -2.0 + 1.0;
+
+    /* 修正宽高比（与着色器中的修正保持一致） */
+    const aspect = window.innerWidth / window.innerHeight;
+    mouseX *= aspect;
+  });
+
+  /* ── 鼠标进入/离开：切换引力开关 ── */
+  canvas.addEventListener('mouseenter', () => { mouseActive = true;  });
+  canvas.addEventListener('mouseleave', () => { mouseActive = false; });
+
+  /* ── 点击：触发引力爆发 ── */
+  canvas.addEventListener('mousedown', () => {
+    clickBurst = 3.0; /* 引力瞬间放大 4 倍，然后缓慢衰减 */
+  });
+
+  /* ── 滚轮缩放 ── */
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.9 : 1.1; /* 向下缩小，向上放大 */
+    zoom = Math.max(0.3, Math.min(4.0, zoom * delta));
+  }, { passive: false });
+
+  /* ── 键盘快捷键 ── */
+  window.addEventListener('keydown', e => {
+    if (e.key === 'r' || e.key === 'R') {
+      /* 重置：重新生成粒子数据 */
+      resetParticles();
+    }
+  });
+
+  /* ── 触摸支持 ── */
+  canvas.addEventListener('touchmove', e => {
+    e.preventDefault();
+    const t = e.touches[0];
+    mouseX = (t.clientX / window.innerWidth)  *  2.0 - 1.0;
+    mouseY = (t.clientY / window.innerHeight) * -2.0 + 1.0;
+    const aspect = window.innerWidth / window.innerHeight;
+    mouseX *= aspect;
+    mouseActive = true;
+
+    cursor.style.left = t.clientX + 'px';
+    cursor.style.top  = t.clientY + 'px';
+  }, { passive: false });
+
+  canvas.addEventListener('touchstart', e => {
+    mouseActive  = true;
+    clickBurst   = 2.0;
+    cursor.style.opacity = '1';
+  });
+
+  canvas.addEventListener('touchend', () => {
+    mouseActive = false;
+  });
+}
+
+/* 重置粒子：重新生成随机种子并上传到 GPU */
+function resetParticles() {
+  startTime = Date.now(); /* 重置时间轴 */
+  createParticles();      /* 重新生成种子并上传 */
+}
+
+
+// ════════════════════════════════════════════════════════
+// 第九部分：程序入口
+// ════════════════════════════════════════════════════════
+
+window.addEventListener('load', () => {
+  /* 延迟启动，让加载动画完整播放 */
+  setTimeout(() => {
+
+    /* 第一步：初始化 WebGL 上下文 */
+    if (!initWebGL()) return;
+
+    /* 第二步：编译着色器、创建着色器程序 */
+    if (!createProgram()) return;
+
+    /* 第三步：生成粒子数据并上传到 GPU */
+    createParticles();
+
+    /* 第四步：配置渲染状态 */
+    setupRenderState();
+
+    /* 第五步：绑定用户交互事件 */
+    setupInteraction();
+
+    /* 隐藏加载遮罩 */
+    const loading = document.getElementById('loading');
+    loading.style.opacity = '0';
+    setTimeout(() => loading.style.display = 'none', 800);
+
+    /* 第六步：启动渲染循环 */
+    requestAnimationFrame(render);
+
+    console.log(
+      `%c GALAXY VORTEX 已启动\n` +
+      `%c 粒子数量：${CONFIG.PARTICLE_COUNT}\n` +
+      `%c 旋臂数量：${CONFIG.ARM_COUNT}\n` +
+      `%c 渲染管线：WebGL 1.0 + GLSL ES 1.0`,
+      'color:#b87fff;font-size:14px;font-weight:bold;',
+      'color:#8888ff;', 'color:#8888ff;', 'color:#8888ff;'
+    );
+
+  }, 1600);
+});
+</script>
+</body>
+</html>

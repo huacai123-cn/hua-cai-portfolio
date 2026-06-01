@@ -1,0 +1,2497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF工具箱 - 免费在线PDF处理工具</title>
+
+    <!-- ===== 引入所有依赖库 ===== -->
+    <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+    <style>
+/* ===== 全局基础样式 ===== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+    --bg: #F8FAFC;
+    --card-bg: #ffffff;
+    --primary-start: #4F46E5;
+    --primary-end: #7C3AED;
+    --pro-start: #F59E0B;
+    --pro-end: #EF4444;
+    --title-color: #1E293B;
+    --text-color: #475569;
+    --border: #E2E8F0;
+    --radius: 16px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08);
+    --shadow-md: 0 4px 16px rgba(0,0,0,0.12);
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text-color);
+    min-height: 100vh;
+}
+
+/* ===== 顶部广告位 ===== */
+.ad-top {
+    width: 100%; display: flex; justify-content: center;
+    padding: 8px 0; background: #fff; border-bottom: 1px solid var(--border);
+}
+.ad-banner {
+    width: 728px; height: 90px; border: 2px dashed #CBD5E1; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    color: #94A3B8; font-size: 14px; background: #F8FAFC;
+}
+
+/* ===== 导航栏 ===== */
+.navbar {
+    background: #fff; border-bottom: 1px solid var(--border);
+    padding: 0 20px; display: flex; align-items: center;
+    height: 64px; gap: 16px;
+    position: sticky; top: 0; z-index: 100; box-shadow: var(--shadow);
+}
+.logo {
+    font-size: 18px; font-weight: 700; color: var(--title-color);
+    display: flex; align-items: center; gap: 8px;
+    white-space: nowrap; text-decoration: none; flex-shrink: 0;
+}
+.logo-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--primary-start), var(--primary-end));
+    border-radius: 8px; display: flex; align-items: center;
+    justify-content: center; color: white; font-size: 16px;
+}
+
+/* ===== 导航Tab容器（支持横向滚动） ===== */
+.nav-tabs-wrapper {
+    flex: 1; overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none; -ms-overflow-style: none;
+    min-width: 0;
+}
+.nav-tabs-wrapper::-webkit-scrollbar { display: none; }
+.nav-tabs {
+    display: flex; gap: 4px;
+    width: max-content; /* 超出时横向滚动 */
+}
+.nav-tab {
+    padding: 8px 14px; border-radius: 8px; border: none;
+    background: transparent; color: var(--text-color);
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: all 0.2s; white-space: nowrap; flex-shrink: 0;
+}
+.nav-tab:hover { background: #F1F5F9; color: var(--title-color); }
+.nav-tab.active {
+    background: linear-gradient(135deg, var(--primary-start), var(--primary-end));
+    color: white;
+}
+
+/* ===== 更多按钮（移动端折叠）===== */
+.nav-more-btn {
+    display: none; /* 桌面端隐藏 */
+    padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: white; color: var(--text-color); font-size: 13px;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    align-items: center; gap: 4px;
+}
+.nav-more-dropdown {
+    display: none; position: absolute; top: 64px; right: 16px;
+    background: white; border-radius: 12px; box-shadow: var(--shadow-md);
+    border: 1px solid var(--border); padding: 8px; z-index: 200;
+    min-width: 160px;
+}
+.nav-more-dropdown.show { display: block; }
+.nav-more-item {
+    display: block; width: 100%; padding: 10px 14px;
+    border: none; background: none; color: var(--text-color);
+    font-size: 14px; cursor: pointer; border-radius: 8px;
+    text-align: left; transition: background 0.15s;
+}
+.nav-more-item:hover { background: #F1F5F9; }
+.nav-more-item.active { background: #EEF2FF; color: var(--primary-start); font-weight: 600; }
+
+/* Pro会员按钮 */
+.btn-pro {
+    padding: 7px 14px; border-radius: 8px; border: none;
+    background: linear-gradient(135deg, var(--pro-start), var(--pro-end));
+    color: white; font-size: 13px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; transition: opacity 0.2s;
+    display: flex; align-items: center; gap: 5px; flex-shrink: 0;
+}
+.btn-pro:hover { opacity: 0.9; }
+.crown { font-size: 14px; }
+.pro-indicator {
+    display: none; align-items: center; gap: 6px;
+    font-size: 13px; color: #D97706; font-weight: 600; flex-shrink: 0;
+}
+.pro-indicator.show { display: flex; }
+
+/* ===== 安全提示条 ===== */
+.security-bar {
+    background: #ECFDF5; border-bottom: 1px solid #A7F3D0;
+    padding: 7px 24px; text-align: center; font-size: 12px; color: #065F46;
+}
+
+/* ===== 主内容区 ===== */
+.main-container {
+    max-width: 1200px; margin: 0 auto; padding: 24px 20px;
+    display: grid; grid-template-columns: 1fr 300px; gap: 24px;
+}
+
+/* ===== 功能面板 ===== */
+.panel { display: none; }
+.panel.active { display: block; }
+.panel-header { margin-bottom: 20px; }
+.panel-title {
+    font-size: 22px; font-weight: 700; color: var(--title-color);
+    display: flex; align-items: center; gap: 10px; margin-bottom: 6px;
+}
+.panel-desc { font-size: 14px; color: var(--text-color); }
+
+/* 使用次数徽章 */
+.usage-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 12px; background: #EEF2FF; border-radius: 20px;
+    font-size: 12px; color: var(--primary-start); font-weight: 500; margin-top: 8px;
+}
+.usage-badge.warning { background: #FEF3C7; color: #92400E; }
+.usage-badge.danger  { background: #FEE2E2; color: #991B1B; }
+
+/* 卡片 */
+.card {
+    background: var(--card-bg); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 24px; border: 1px solid var(--border);
+}
+
+/* ===== 上传区域 ===== */
+.upload-zone {
+    border: 2px dashed #CBD5E1; border-radius: 12px;
+    padding: 40px 24px; text-align: center; cursor: pointer;
+    transition: all 0.2s; background: #FAFBFF; position: relative;
+}
+.upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--primary-start); background: #EEF2FF;
+}
+.upload-zone input[type="file"] {
+    position: absolute; inset: 0; opacity: 0;
+    cursor: pointer; width: 100%; height: 100%;
+}
+.upload-icon { font-size: 44px; margin-bottom: 10px; }
+.upload-title { font-size: 15px; font-weight: 600; color: var(--title-color); margin-bottom: 6px; }
+.upload-hint { font-size: 13px; color: #94A3B8; }
+
+/* ===== 文件列表 ===== */
+.file-list { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.file-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; background: #F8FAFC;
+    border-radius: 10px; border: 1px solid var(--border);
+    cursor: grab; transition: all 0.2s;
+}
+.file-item:active { cursor: grabbing; }
+.file-item.dragging { opacity: 0.5; background: #EEF2FF; }
+.file-item.drag-over { border-color: var(--primary-start); background: #EEF2FF; }
+
+.thumb {
+    width: 44px; height: 54px; object-fit: cover;
+    border-radius: 6px; border: 1px solid var(--border); flex-shrink: 0;
+}
+.file-pdf-icon {
+    width: 44px; height: 54px;
+    background: linear-gradient(135deg, #EEF2FF, #DDD6FE);
+    border-radius: 6px; display: flex; align-items: center;
+    justify-content: center; font-size: 22px; flex-shrink: 0;
+}
+.file-info { flex: 1; min-width: 0; }
+.file-name {
+    font-size: 13px; font-weight: 500; color: var(--title-color);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.file-meta { font-size: 11px; color: #94A3B8; margin-top: 2px; }
+.drag-handle { color: #CBD5E1; cursor: grab; font-size: 16px; flex-shrink: 0; }
+.btn-remove {
+    background: none; border: none; color: #94A3B8;
+    cursor: pointer; font-size: 15px; padding: 4px 5px;
+    border-radius: 4px; transition: all 0.2s; flex-shrink: 0;
+}
+.btn-remove:hover { color: #EF4444; background: #FEE2E2; }
+
+/* 移动端排序按钮 */
+.sort-btns { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
+.btn-sort {
+    background: #F1F5F9; border: 1px solid var(--border);
+    color: var(--text-color); cursor: pointer; font-size: 11px;
+    padding: 3px 6px; border-radius: 5px; transition: all 0.15s; line-height: 1;
+}
+.btn-sort:hover { background: #EEF2FF; border-color: var(--primary-start); color: var(--primary-start); }
+.btn-sort:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* 预览按钮 */
+.btn-preview {
+    background: #EEF2FF; border: 1px solid #C7D2FE;
+    color: var(--primary-start); cursor: pointer; font-size: 11px;
+    padding: 4px 8px; border-radius: 6px; transition: all 0.15s;
+    white-space: nowrap; flex-shrink: 0;
+}
+.btn-preview:hover { background: #E0E7FF; }
+
+/* ===== 设置区域 ===== */
+.settings-group { margin-top: 20px; }
+.settings-label { font-size: 13px; font-weight: 600; color: var(--title-color); margin-bottom: 10px; }
+.settings-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.radio-btn {
+    padding: 6px 14px; border-radius: 8px; border: 1.5px solid var(--border);
+    background: white; color: var(--text-color); font-size: 13px; cursor: pointer; transition: all 0.2s;
+}
+.radio-btn.selected {
+    border-color: var(--primary-start); background: #EEF2FF;
+    color: var(--primary-start); font-weight: 600;
+}
+
+/* ===== 主按钮 ===== */
+.btn-primary {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; padding: 14px; border-radius: 12px; border: none;
+    background: linear-gradient(135deg, var(--primary-start), var(--primary-end));
+    color: white; font-size: 15px; font-weight: 600;
+    cursor: pointer; margin-top: 20px; transition: all 0.2s;
+}
+.btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+.btn-primary:active { transform: translateY(0); }
+.btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+/* 下载按钮脉冲动画 */
+@keyframes pulse-glow {
+    0%   { box-shadow: 0 0 0 0 rgba(16,185,129,0.5); }
+    70%  { box-shadow: 0 0 0 10px rgba(16,185,129,0); }
+    100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+}
+.btn-download-pulse {
+    animation: pulse-glow 1.5s infinite;
+}
+
+/* ===== 压缩等级 ===== */
+.compress-levels { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 10px; }
+.compress-level {
+    padding: 12px 8px; border-radius: 12px; border: 2px solid var(--border);
+    text-align: center; cursor: pointer; transition: all 0.2s; position: relative;
+}
+.compress-level:hover { border-color: var(--primary-start); }
+.compress-level.selected { border-color: var(--primary-start); background: #EEF2FF; }
+.compress-level .level-icon { font-size: 22px; margin-bottom: 4px; }
+.compress-level .level-name { font-size: 13px; font-weight: 600; color: var(--title-color); }
+.compress-level .level-quality { font-size: 11px; color: var(--text-color); margin-top: 2px; }
+.pro-badge {
+    position: absolute; top: -8px; right: -8px;
+    background: linear-gradient(135deg, var(--pro-start), var(--pro-end));
+    color: white; font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 20px;
+}
+
+/* 结果展示区 */
+.compress-result {
+    margin-top: 16px; padding: 16px; background: #ECFDF5;
+    border-radius: 12px; border: 1px solid #A7F3D0; display: none;
+}
+.compress-result.show { display: block; }
+.result-stats { display: flex; gap: 16px; justify-content: space-between; flex-wrap: wrap; }
+.stat-item { text-align: center; }
+.stat-value { font-size: 18px; font-weight: 700; color: #065F46; }
+.stat-label { font-size: 11px; color: #6EE7B7; margin-top: 2px; }
+
+/* ===== 表单输入 ===== */
+.form-group { margin-bottom: 16px; }
+.form-label {
+    display: block; font-size: 13px; font-weight: 600;
+    color: var(--title-color); margin-bottom: 6px;
+}
+.form-input {
+    width: 100%; padding: 10px 14px; border: 1.5px solid var(--border);
+    border-radius: 10px; font-size: 14px; color: var(--title-color);
+    background: white; transition: border-color 0.2s; outline: none;
+}
+.form-input:focus { border-color: var(--primary-start); }
+.form-input[type="password"] { font-family: monospace; letter-spacing: 2px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* 切换类型按钮组 */
+.type-tabs {
+    display: flex; background: #F1F5F9; border-radius: 10px;
+    padding: 4px; gap: 4px; margin-bottom: 20px;
+}
+.type-tab {
+    flex: 1; padding: 8px; border-radius: 8px; border: none;
+    background: transparent; color: var(--text-color);
+    font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;
+}
+.type-tab.active { background: white; color: var(--primary-start); font-weight: 600; box-shadow: var(--shadow); }
+
+/* ===== 水印预览区 ===== */
+.watermark-preview {
+    width: 100%; height: 200px; background: #F8FAFC;
+    border: 1px solid var(--border); border-radius: 12px;
+    position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: 16px;
+}
+.watermark-preview-inner {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+}
+.watermark-preview-text {
+    font-size: 24px; font-weight: 700; user-select: none;
+    opacity: 0.35; white-space: nowrap;
+}
+.preview-page-bg {
+    position: absolute; inset: 8px; background: white;
+    border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+}
+.preview-hint {
+    font-size: 12px; color: #94A3B8; position: absolute; bottom: 8px; right: 10px;
+}
+
+/* ===== 图片压缩滑块 ===== */
+.quality-slider-wrap { margin: 16px 0; }
+.quality-slider {
+    width: 100%; height: 6px; border-radius: 3px;
+    background: linear-gradient(to right, var(--primary-start), var(--primary-end));
+    outline: none; -webkit-appearance: none; cursor: pointer;
+}
+.quality-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 20px; height: 20px;
+    border-radius: 50%; background: white; border: 3px solid var(--primary-start);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15); cursor: pointer;
+}
+.quality-label {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px;
+}
+.quality-value {
+    font-size: 20px; font-weight: 800; color: var(--primary-start);
+}
+
+/* 图片压缩文件列表 */
+.img-compress-item {
+    padding: 12px; background: #F8FAFC; border-radius: 10px;
+    border: 1px solid var(--border); margin-bottom: 8px;
+}
+.img-compress-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.img-compress-thumb {
+    width: 48px; height: 48px; object-fit: cover; border-radius: 6px; flex-shrink: 0;
+}
+.img-compress-progress {
+    height: 4px; background: #E2E8F0; border-radius: 2px; overflow: hidden; margin-top: 6px;
+}
+.img-compress-bar {
+    height: 100%; border-radius: 2px;
+    background: linear-gradient(90deg, var(--primary-start), var(--primary-end));
+    transition: width 0.3s; width: 0%;
+}
+.size-compare {
+    display: flex; gap: 8px; align-items: center; font-size: 12px; margin-top: 4px;
+}
+.size-orig { color: #94A3B8; text-decoration: line-through; }
+.size-new  { color: #10B981; font-weight: 600; }
+.size-rate { color: #F59E0B; font-weight: 600; }
+
+/* ===== 使用技巧区 ===== */
+.tips-box {
+    margin-top: 20px; padding: 14px 16px;
+    background: #FFFBEB; border-radius: 10px; border: 1px solid #FDE68A;
+}
+.tips-title { font-size: 13px; font-weight: 600; color: #92400E; margin-bottom: 8px; }
+.tips-list { list-style: none; }
+.tips-list li {
+    font-size: 12px; color: #78350F; line-height: 1.7;
+    padding-left: 14px; position: relative;
+}
+.tips-list li::before { content: '•'; position: absolute; left: 0; color: #F59E0B; }
+
+/* ===== 右侧边栏 ===== */
+.sidebar { display: flex; flex-direction: column; gap: 20px; }
+.ad-sidebar {
+    width: 100%; height: 250px; border: 2px dashed #CBD5E1; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    color: #94A3B8; font-size: 13px; background: #F8FAFC; text-align: center;
+}
+.pro-sidebar-card {
+    background: linear-gradient(135deg, #667EEA, #764BA2);
+    border-radius: var(--radius); padding: 20px; color: white; text-align: center;
+}
+.pro-sidebar-card h3 { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+.pro-sidebar-card p { font-size: 12px; opacity: 0.85; margin-bottom: 12px; line-height: 1.5; }
+.pro-price { font-size: 26px; font-weight: 800; }
+.pro-price span { font-size: 13px; font-weight: 400; opacity: 0.7; }
+.pro-today-count {
+    font-size: 12px; opacity: 0.8; margin-top: 6px;
+    padding: 4px 10px; background: rgba(255,255,255,0.15); border-radius: 20px;
+    display: inline-block;
+}
+.btn-upgrade {
+    width: 100%; padding: 10px; border-radius: 8px; border: none;
+    background: rgba(255,255,255,0.25); color: white; font-size: 13px;
+    font-weight: 600; cursor: pointer; margin-top: 10px; transition: background 0.2s;
+}
+.btn-upgrade:hover { background: rgba(255,255,255,0.35); }
+
+/* ===== 底部 ===== */
+.footer {
+    text-align: center; padding: 24px; color: #94A3B8;
+    font-size: 13px; border-top: 1px solid var(--border); margin-top: 20px;
+}
+
+/* ===== 弹窗 ===== */
+.modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    z-index: 1000; display: flex; align-items: center;
+    justify-content: center; padding: 20px; backdrop-filter: blur(4px);
+}
+.modal-overlay.hidden { display: none; }
+.modal {
+    background: white; border-radius: 20px; padding: 28px;
+    max-width: 460px; width: 100%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: modalIn 0.3s ease; max-height: 90vh; overflow-y: auto;
+}
+@keyframes modalIn {
+    from { opacity:0; transform: translateY(20px) scale(0.95); }
+    to   { opacity:1; transform: translateY(0) scale(1); }
+}
+.modal-header { text-align: center; margin-bottom: 20px; }
+.modal-icon { font-size: 44px; margin-bottom: 10px; }
+.modal-title { font-size: 20px; font-weight: 700; color: var(--title-color); margin-bottom: 6px; }
+.modal-subtitle { font-size: 13px; color: var(--text-color); }
+.feature-list { list-style: none; margin: 16px 0; display: flex; flex-direction: column; gap: 8px; }
+.feature-list li { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-color); }
+.feature-list li::before { content: '✅'; font-size: 15px; }
+.price-section { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+.price-card {
+    border: 2px solid var(--border); border-radius: 12px;
+    padding: 14px; text-align: center; cursor: pointer; transition: all 0.2s;
+}
+.price-card:hover, .price-card.selected { border-color: var(--primary-start); background: #EEF2FF; }
+.price-card .price { font-size: 22px; font-weight: 800; color: var(--title-color); }
+.price-card .period { font-size: 12px; color: var(--text-color); }
+.price-card .save { font-size: 11px; color: #10B981; font-weight: 600; margin-top: 2px; }
+.modal-actions { display: flex; flex-direction: column; gap: 10px; }
+.btn-watch-ad {
+    padding: 13px; border-radius: 12px; border: 2px solid #E2E8F0;
+    background: white; color: var(--title-color); font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn-watch-ad:hover { border-color: var(--primary-start); background: #EEF2FF; }
+.btn-pay {
+    padding: 13px; border-radius: 12px; border: none;
+    background: linear-gradient(135deg, var(--pro-start), var(--pro-end));
+    color: white; font-size: 14px; font-weight: 700; cursor: pointer; transition: opacity 0.2s;
+}
+.btn-pay:hover { opacity: 0.9; }
+.btn-close-modal {
+    background: none; border: none; color: #94A3B8; font-size: 13px;
+    cursor: pointer; text-align: center; width: 100%; padding: 8px;
+}
+.ad-countdown {
+    background: #1E293B; border-radius: 12px; padding: 28px;
+    text-align: center; color: white; display: none;
+}
+.ad-countdown.show { display: block; }
+.countdown-number { font-size: 60px; font-weight: 800; color: #F59E0B; line-height: 1; margin: 12px 0; }
+
+/* PDF预览弹窗 */
+.pdf-preview-modal { max-width: 380px; }
+.pdf-preview-canvas {
+    width: 100%; border-radius: 8px; border: 1px solid var(--border);
+    display: block; margin: 0 auto;
+}
+
+/* ===== Loading ===== */
+.processing-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(255,255,255,0.92); z-index: 999;
+    align-items: center; justify-content: center; flex-direction: column; gap: 16px;
+}
+.processing-overlay.show { display: flex; }
+.spinner {
+    width: 48px; height: 48px; border: 4px solid #E2E8F0;
+    border-top-color: var(--primary-start); border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.processing-text { font-size: 15px; font-weight: 600; color: var(--title-color); }
+
+/* ===== Toast ===== */
+.toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: #1E293B; color: white; padding: 11px 22px;
+    border-radius: 12px; font-size: 14px; font-weight: 500;
+    z-index: 9999; transition: transform 0.3s; white-space: nowrap;
+    max-width: calc(100vw - 40px); text-align: center;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+/* ===== 空状态 ===== */
+.empty-state { text-align: center; padding: 36px 20px; color: #94A3B8; }
+.empty-state .empty-icon { font-size: 44px; margin-bottom: 10px; }
+.empty-state p { font-size: 13px; }
+
+/* ===== 密码强度条 ===== */
+.password-strength { height: 4px; border-radius: 2px; margin-top: 6px; background: #E2E8F0; overflow: hidden; }
+.password-strength-bar { height: 100%; border-radius: 2px; transition: width 0.3s, background 0.3s; width: 0%; }
+
+/* ===== 响应式 ===== */
+@media (max-width: 767px) {
+    .ad-banner { width: 320px; height: 50px; }
+
+    /* 移动端导航：隐藏横向Tab，显示「更多」下拉 */
+    .nav-tabs-wrapper { display: none; }
+    .nav-more-btn { display: flex; }
+
+    .navbar { padding: 0 12px; gap: 8px; }
+    .main-container { grid-template-columns: 1fr; padding: 12px; }
+    .compress-levels { gap: 6px; }
+    .price-section { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .form-row { grid-template-columns: 1fr; }
+    .panel-title { font-size: 18px; }
+}
+@media (min-width: 768px) and (max-width: 1024px) {
+    .nav-tab { padding: 7px 10px; font-size: 12px; }
+    .main-container { grid-template-columns: 1fr 260px; }
+}
+    </style>
+</head>
+<body>
+
+<!-- ===== 顶部横幅广告位 ===== -->
+<div class="ad-top">
+    <div class="ad-banner">📢 广告位招租 · 728×90 · 联系邮箱: your@email.com</div>
+</div>
+
+<!-- ===== 导航栏 ===== -->
+<nav class="navbar">
+    <a class="logo" href="#">
+        <div class="logo-icon">📄</div>
+        PDF工具箱
+    </a>
+
+    <!-- 桌面端横向Tab（支持滚动） -->
+    <div class="nav-tabs-wrapper">
+        <div class="nav-tabs">
+            <button class="nav-tab active" data-tab="img2pdf"   onclick="switchTab('img2pdf')">🖼️ 图片转PDF</button>
+            <button class="nav-tab"        data-tab="merge"     onclick="switchTab('merge')">🔗 PDF合并</button>
+            <button class="nav-tab"        data-tab="compress"  onclick="switchTab('compress')">🗜️ PDF压缩</button>
+            <button class="nav-tab"        data-tab="encrypt"   onclick="switchTab('encrypt')">🔒 加密/解密</button>
+            <button class="nav-tab"        data-tab="watermark" onclick="switchTab('watermark')">💧 水印</button>
+            <button class="nav-tab"        data-tab="imgcompress" onclick="switchTab('imgcompress')">🖼️ 图片压缩</button>
+        </div>
+    </div>
+
+    <!-- 移动端「更多」下拉按钮 -->
+    <button class="nav-more-btn" id="navMoreBtn" onclick="toggleMoreMenu()">
+        <span id="navMoreLabel">🖼️ 图片转PDF</span> ▾
+    </button>
+    <!-- 下拉菜单 -->
+    <div class="nav-more-dropdown" id="navMoreDropdown">
+        <button class="nav-more-item active" data-tab="img2pdf"    onclick="switchTab('img2pdf');closeMoreMenu()">🖼️ 图片转PDF</button>
+        <button class="nav-more-item"        data-tab="merge"      onclick="switchTab('merge');closeMoreMenu()">🔗 PDF合并</button>
+        <button class="nav-more-item"        data-tab="compress"   onclick="switchTab('compress');closeMoreMenu()">🗜️ PDF压缩</button>
+        <button class="nav-more-item"        data-tab="encrypt"    onclick="switchTab('encrypt');closeMoreMenu()">🔒 加密/解密</button>
+        <button class="nav-more-item"        data-tab="watermark"  onclick="switchTab('watermark');closeMoreMenu()">💧 水印</button>
+        <button class="nav-more-item"        data-tab="imgcompress" onclick="switchTab('imgcompress');closeMoreMenu()">🖼️ 图片压缩</button>
+    </div>
+
+    <div class="pro-indicator" id="proIndicator"><span class="crown">👑</span> Pro</div>
+    <button class="btn-pro" onclick="openProModal()"><span class="crown">👑</span> 开通Pro</button>
+</nav>
+
+<!-- ===== 安全提示条 ===== -->
+<div class="security-bar">
+    🔒 所有文件均在本地处理，不会上传至服务器，完全保护您的隐私
+</div>
+
+<!-- ===== 主内容区 ===== -->
+<div class="main-container">
+<div><!-- 左侧功能区 -->
+
+<!-- ========================================
+     功能1：图片转PDF
+     ======================================== -->
+<div class="panel active" id="panel-img2pdf">
+    <div class="panel-header">
+        <div class="panel-title">🖼️ 图片转PDF</div>
+        <div class="panel-desc">将JPG、PNG、WebP图片合并为PDF文件，本地处理，安全快速</div>
+        <div class="usage-badge" id="img2pdfUsageBadge">今日剩余：3次</div>
+    </div>
+    <div class="card">
+        <div class="upload-zone" id="img2pdfDropZone"
+             ondragover="handleDragOver(event,'img2pdfDropZone')"
+             ondragleave="handleDragLeave('img2pdfDropZone')"
+             ondrop="handleImgDrop(event)">
+            <input type="file" id="imgInput" accept=".jpg,.jpeg,.png,.webp" multiple
+                   onchange="handleImgFiles(event)">
+            <div class="upload-icon">🖼️</div>
+            <div class="upload-title">点击或拖拽上传图片</div>
+            <div class="upload-hint">支持 JPG / PNG / WebP · 可多选，拖拽或点击箭头排序</div>
+        </div>
+        <div class="file-list" id="imgFileList"></div>
+        <div class="empty-state" id="img2pdfEmpty">
+            <div class="empty-icon">📷</div>
+            <p>上传图片后，可在此拖拽或点击箭头调整顺序</p>
+        </div>
+        <div class="settings-group" id="img2pdfSettings" style="display:none;">
+            <div style="display:flex;gap:20px;flex-wrap:wrap;">
+                <div>
+                    <div class="settings-label">页面方向</div>
+                    <div class="settings-row">
+                        <div class="radio-btn selected" onclick="selectOrientation('portrait',this)">📄 竖版</div>
+                        <div class="radio-btn" onclick="selectOrientation('landscape',this)">📄 横版</div>
+                    </div>
+                </div>
+                <div>
+                    <div class="settings-label">纸张大小</div>
+                    <div class="settings-row">
+                        <div class="radio-btn selected" onclick="selectPaperSize('a4',this)">A4</div>
+                        <div class="radio-btn" onclick="selectPaperSize('letter',this)">Letter</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <button class="btn-primary" onclick="generateImgToPdf()" id="btnImg2Pdf" disabled>
+            ✨ 生成PDF并下载
+        </button>
+    </div>
+    <!-- 使用技巧 -->
+    <div class="tips-box">
+        <div class="tips-title">💡 使用技巧</div>
+        <ul class="tips-list">
+            <li>上传多张图片后可拖拽调整合并顺序</li>
+            <li>建议使用JPG格式，生成的PDF文件更小</li>
+            <li>横版适合手机截图，竖版适合文档扫描</li>
+        </ul>
+    </div>
+</div>
+
+<!-- ========================================
+     功能2：PDF合并
+     ======================================== -->
+<div class="panel" id="panel-merge">
+    <div class="panel-header">
+        <div class="panel-title">🔗 PDF合并</div>
+        <div class="panel-desc">将多个PDF文件合并为一个，支持拖拽排序，显示页数信息</div>
+        <div class="usage-badge" id="mergeUsageBadge">今日剩余：3次</div>
+    </div>
+    <div class="card">
+        <div class="upload-zone" id="mergeDropZone"
+             ondragover="handleDragOver(event,'mergeDropZone')"
+             ondragleave="handleDragLeave('mergeDropZone')"
+             ondrop="handleMergeDrop(event)">
+            <input type="file" id="mergeInput" accept=".pdf" multiple
+                   onchange="handleMergeFiles(event)">
+            <div class="upload-icon">📂</div>
+            <div class="upload-title">点击或拖拽上传PDF文件</div>
+            <div class="upload-hint">支持多个PDF · 上传后显示页数 · 拖拽或箭头排序</div>
+        </div>
+        <div class="file-list" id="mergeFileList"></div>
+        <div class="empty-state" id="mergeEmpty">
+            <div class="empty-icon">📑</div>
+            <p>上传多个PDF后，拖拽或点击箭头调整合并顺序</p>
+        </div>
+        <button class="btn-primary" onclick="mergePdfs()" id="btnMerge" disabled>
+            🔗 合并并下载
+        </button>
+    </div>
+    <div class="tips-box">
+        <div class="tips-title">💡 使用技巧</div>
+        <ul class="tips-list">
+            <li>最多可合并20个PDF文件，文件总大小建议不超过100MB</li>
+            <li>点击「预览」可查看该PDF的第一页缩略图</li>
+            <li>合并后文件名格式：PDF工具箱_合并_日期.pdf</li>
+        </ul>
+    </div>
+</div>
+
+<!-- ========================================
+     功能3：PDF压缩
+     ======================================== -->
+<div class="panel" id="panel-compress">
+    <div class="panel-header">
+        <div class="panel-title">🗜️ PDF压缩</div>
+        <div class="panel-desc">压缩PDF文件大小，三种压缩等级，显示真实压缩效果</div>
+        <div class="usage-badge" id="compressUsageBadge">今日剩余：3次</div>
+    </div>
+    <div class="card">
+        <div class="upload-zone" id="compressDropZone"
+             ondragover="handleDragOver(event,'compressDropZone')"
+             ondragleave="handleDragLeave('compressDropZone')"
+             ondrop="handleCompressDrop(event)">
+            <input type="file" id="compressInput" accept=".pdf"
+                   onchange="handleCompressFile(event)">
+            <div class="upload-icon">🗜️</div>
+            <div class="upload-title">点击或拖拽上传PDF文件</div>
+            <div class="upload-hint">仅支持单个PDF文件</div>
+        </div>
+        <div id="compressFileInfo" style="display:none;margin-top:16px;">
+            <div class="file-item" style="cursor:default;">
+                <div class="file-pdf-icon">📄</div>
+                <div class="file-info">
+                    <div class="file-name" id="compressFileName"></div>
+                    <div class="file-meta" id="compressFileSize"></div>
+                </div>
+                <button class="btn-remove" onclick="clearCompressFile()">✕</button>
+            </div>
+        </div>
+        <div id="compressLevelSection" style="display:none;margin-top:20px;">
+            <div class="settings-label">选择压缩等级</div>
+            <div class="compress-levels">
+                <div class="compress-level selected" onclick="selectCompressLevel(70,this)" id="level70">
+                    <div class="level-icon">🌿</div>
+                    <div class="level-name">轻度</div>
+                    <div class="level-quality">基础压缩</div>
+                </div>
+                <div class="compress-level" onclick="selectCompressLevel(50,this)" id="level50">
+                    <div class="level-icon">⚡</div>
+                    <div class="level-name">中度</div>
+                    <div class="level-quality">对象流压缩</div>
+                </div>
+                <div class="compress-level" onclick="selectCompressLevelPro(30,this)" id="level30">
+                    <div class="pro-badge">Pro</div>
+                    <div class="level-icon">🚀</div>
+                    <div class="level-name">极限</div>
+                    <div class="level-quality">深度优化</div>
+                </div>
+            </div>
+        </div>
+        <!-- 压缩结果展示 -->
+        <div class="compress-result" id="compressResult">
+            <div class="result-stats">
+                <div class="stat-item">
+                    <div class="stat-value" id="origSize">-</div>
+                    <div class="stat-label">原始大小</div>
+                </div>
+                <div style="display:flex;align-items:center;font-size:22px;color:#6EE7B7;">→</div>
+                <div class="stat-item">
+                    <div class="stat-value" id="newSize">-</div>
+                    <div class="stat-label">压缩后</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="saveRate">-</div>
+                    <div class="stat-label">压缩率</div>
+                </div>
+            </div>
+            <button class="btn-primary btn-download-pulse" id="btnDownloadCompressed"
+                    onclick="downloadCompressed()"
+                    style="margin-top:14px;background:linear-gradient(135deg,#10B981,#059669);">
+                ⬇️ 下载压缩后的PDF
+            </button>
+        </div>
+        <button class="btn-primary" onclick="compressPdf()" id="btnCompress" disabled>
+            🗜️ 开始压缩
+        </button>
+    </div>
+    <div class="tips-box">
+        <div class="tips-title">💡 使用技巧</div>
+        <ul class="tips-list">
+            <li>对含大量图片的PDF压缩效果最佳，纯文字PDF压缩有限</li>
+            <li>轻度压缩兼容性最好，适合日常使用</li>
+            <li>极限压缩为Pro专属，可大幅减小图片PDF体积</li>
+        </ul>
+    </div>
+</div>
+
+<!-- ========================================
+     功能4：PDF加密/解密（新增）
+     ======================================== -->
+<div class="panel" id="panel-encrypt">
+    <div class="panel-header">
+        <div class="panel-title">🔒 PDF加密 / 解密</div>
+        <div class="panel-desc">为PDF设置打开密码，或解除已加密PDF的密码保护</div>
+        <div class="usage-badge" id="encryptUsageBadge">今日剩余：加密2次 · 解密2次</div>
+    </div>
+    <div class="card">
+        <!-- 加密/解密切换 -->
+        <div class="type-tabs">
+            <button class="type-tab active" id="tabEncrypt" onclick="switchEncryptMode('encrypt')">🔐 加密PDF</button>
+            <button class="type-tab" id="tabDecrypt" onclick="switchEncryptMode('decrypt')">🔓 解密PDF</button>
+        </div>
+
+        <!-- 加密模式 -->
+        <div id="encryptSection">
+            <div class="upload-zone" id="encryptDropZone"
+                 ondragover="handleDragOver(event,'encryptDropZone')"
+                 ondragleave="handleDragLeave('encryptDropZone')"
+                 ondrop="handleEncryptDrop(event,'encrypt')">
+                <input type="file" id="encryptInput" accept=".pdf"
+                       onchange="handleEncryptFile(event,'encrypt')">
+                <div class="upload-icon">📄</div>
+                <div class="upload-title">点击或拖拽上传需要加密的PDF</div>
+                <div class="upload-hint">仅支持单个PDF文件</div>
+            </div>
+            <div id="encryptFileInfo" style="display:none;margin-top:12px;">
+                <div class="file-item" style="cursor:default;">
+                    <div class="file-pdf-icon">📄</div>
+                    <div class="file-info">
+                        <div class="file-name" id="encryptFileName"></div>
+                        <div class="file-meta" id="encryptFileSize"></div>
+                    </div>
+                    <button class="btn-remove" onclick="clearEncryptFile()">✕</button>
+                </div>
+            </div>
+            <div id="encryptFormSection" style="display:none;margin-top:16px;">
+                <div class="form-group">
+                    <label class="form-label">设置打开密码</label>
+                    <input type="password" class="form-input" id="encryptPassword"
+                           placeholder="请输入密码（至少4位）"
+                           oninput="updatePasswordStrength('encryptPassword','encryptStrengthBar')">
+                    <div class="password-strength">
+                        <div class="password-strength-bar" id="encryptStrengthBar"></div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">确认密码</label>
+                    <input type="password" class="form-input" id="encryptPasswordConfirm"
+                           placeholder="再次输入密码">
+                </div>
+                <button class="btn-primary" onclick="doEncryptPdf()" id="btnEncrypt">
+                    🔐 加密并下载
+                </button>
+            </div>
+        </div>
+
+        <!-- 解密模式 -->
+        <div id="decryptSection" style="display:none;">
+            <div class="upload-zone" id="decryptDropZone"
+                 ondragover="handleDragOver(event,'decryptDropZone')"
+                 ondragleave="handleDragLeave('decryptDropZone')"
+                 ondrop="handleEncryptDrop(event,'decrypt')">
+                <input type="file" id="decryptInput" accept=".pdf"
+                       onchange="handleEncryptFile(event,'decrypt')">
+                <div class="upload-icon">🔓</div>
+                <div class="upload-title">点击或拖拽上传已加密的PDF</div>
+                <div class="upload-hint">仅支持单个已加密PDF文件</div>
+            </div>
+            <div id="decryptFileInfo" style="display:none;margin-top:12px;">
+                <div class="file-item" style="cursor:default;">
+                    <div class="file-pdf-icon">🔒</div>
+                    <div class="file-info">
+                        <div class="file-name" id="decryptFileName"></div>
+                        <div class="file-meta" id="decryptFileSize"></div>
+                    </div>
+                    <button class="btn-remove" onclick="clearDecryptFile()">✕</button>
+                </div>
+            </div>
+            <div id="decryptFormSection" style="display:none;margin-top:16px;">
+                <div class="form-group">
+                    <label class="form-label">输入PDF密码</label>
+                    <input type="password" class="form-input" id="decryptPassword"
+                           placeholder="请输入已设置的密码">
+                </div>
+                <button class="btn-primary" onclick="doDecryptPdf()" id="btnDecrypt">
+                    🔓 解密并下载
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="tips-box">
+        <div class="tips-title">💡 使用技巧</div>
+        <ul class="tips-list">
+            <li>请牢记设置的密码，忘记密码后无法恢复文件内容</li>
+            <li>加密后的PDF需要输入密码才能打开</li>
+            <li>解密功能仅适用于知道密码的情况，不支持暴力破解</li>
+        </ul>
+    </div>
+</div>
+
+<!-- ========================================
+     功能5：PDF水印（新增）
+     ======================================== -->
+<div class="panel" id="panel-watermark">
+    <div class="panel-header">
+        <div class="panel-title">💧 PDF水印</div>
+        <div class="panel-desc">为PDF每页添加文字或图片水印，保护版权</div>
+        <div class="usage-badge" id="watermarkUsageBadge">今日剩余：3次</div>
+    </div>
+    <div class="card">
+        <!-- 上传PDF -->
+        <div class="upload-zone" id="watermarkDropZone"
+             ondragover="handleDragOver(event,'watermarkDropZone')"
+             ondragleave="handleDragLeave('watermarkDropZone')"
+             ondrop="handleWatermarkDrop(event)">
+            <input type="file" id="watermarkInput" accept=".pdf"
+                   onchange="handleWatermarkFile(event)">
+            <div class="upload-icon">💧</div>
+            <div class="upload-title">点击或拖拽上传PDF文件</div>
+            <div class="upload-hint">仅支持单个PDF文件</div>
+        </div>
+        <div id="watermarkFileInfo" style="display:none;margin-top:12px;">
+            <div class="file-item" style="cursor:default;">
+                <div class="file-pdf-icon">📄</div>
+                <div class="file-info">
+                    <div class="file-name" id="watermarkFileName"></div>
+                    <div class="file-meta" id="watermarkFileSize"></div>
+                </div>
+                <button class="btn-remove" onclick="clearWatermarkFile()">✕</button>
+            </div>
+        </div>
+
+        <!-- 水印设置 -->
+        <div id="watermarkSettings" style="display:none;margin-top:16px;">
+            <!-- 水印类型切换 -->
+            <div class="type-tabs">
+                <button class="type-tab active" id="tabWmText" onclick="switchWatermarkType('text')">✏️ 文字水印</button>
+                <button class="type-tab" id="tabWmImg" onclick="switchWatermarkType('image')">🖼️ 图片水印</button>
+            </div>
+
+            <!-- 文字水印设置 -->
+            <div id="wmTextSection">
+                <div class="form-group">
+                    <label class="form-label">水印文字</label>
+                    <input type="text" class="form-input" id="wmText"
+                           value="仅供内部使用" oninput="updateWatermarkPreview()">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">颜色</label>
+                        <input type="color" class="form-input" id="wmColor"
+                               value="#FF0000" style="height:42px;padding:4px;"
+                               oninput="updateWatermarkPreview()">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">角度</label>
+                        <input type="number" class="form-input" id="wmAngle"
+                               value="-30" min="-90" max="90"
+                               oninput="updateWatermarkPreview()">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">透明度：<span id="wmOpacityVal">35</span>%</label>
+                    <input type="range" class="quality-slider" id="wmOpacity"
+                           min="10" max="80" value="35"
+                           oninput="document.getElementById('wmOpacityVal').textContent=this.value;updateWatermarkPreview()">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">水印模式</label>
+                    <div class="settings-row">
+                        <div class="radio-btn selected" onclick="selectWmLayout('tile',this)">平铺</div>
+                        <div class="radio-btn" onclick="selectWmLayout('center',this)">居中</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 图片水印设置 -->
+            <div id="wmImgSection" style="display:none;">
+                <div class="upload-zone" style="padding:20px;" id="wmImgDropZone">
+                    <input type="file" id="wmImgInput" accept=".jpg,.jpeg,.png,.webp"
+                           onchange="handleWmImgFile(event)">
+                    <div style="font-size:28px;margin-bottom:6px;">🖼️</div>
+                    <div style="font-size:14px;font-weight:600;color:var(--title-color);">上传水印图片</div>
+                    <div style="font-size:12px;color:#94A3B8;margin-top:4px;">支持 PNG（推荐透明背景）/ JPG</div>
+                </div>
+                <div id="wmImgInfo" style="display:none;margin-top:10px;">
+                    <div class="file-item" style="cursor:default;">
+                        <img id="wmImgThumb" class="thumb" src="" alt="">
+                        <div class="file-info"><div class="file-name" id="wmImgName"></div></div>
+                        <button class="btn-remove" onclick="clearWmImg()">✕</button>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-top:12px;">
+                    <label class="form-label">透明度：<span id="wmImgOpacityVal">50</span>%</label>
+                    <input type="range" class="quality-slider" id="wmImgOpacity"
+                           min="10" max="90" value="50"
+                           oninput="document.getElementById('wmImgOpacityVal').textContent=this.value;updateWatermarkPreview()">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">水印模式</label>
+                    <div class="settings-row" id="wmImgLayoutBtns">
+                        <div class="radio-btn selected" onclick="selectWmImgLayout('tile',this)">平铺</div>
+                        <div class="radio-btn" onclick="selectWmImgLayout('center',this)">居中</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 实时预览 -->
+            <div class="watermark-preview" id="watermarkPreview">
+                <div class="preview-page-bg" id="previewPageBg">
+                    <div class="watermark-preview-inner" id="previewWmLayer"></div>
+                </div>
+                <div class="preview-hint">效果预览</div>
+            </div>
+
+            <!-- 免费用户标注提示 -->
+            <div id="wmFreeNotice" style="display:none;margin-top:10px;padding:10px 12px;
+                 background:#FEF3C7;border-radius:8px;font-size:12px;color:#92400E;">
+                ⚠️ 免费版水印将附带「未购买」小标记，开通Pro去除
+            </div>
+
+            <button class="btn-primary" onclick="doAddWatermark()" id="btnWatermark">
+                💧 添加水印并下载
+            </button>
+        </div>
+    </div>
+    <div class="tips-box">
+        <div class="tips-title">💡 使用技巧</div>
+        <ul class="tips-list">
+            <li>图片水印建议使用PNG透明背景图片，效果更好</li>
+            <li>平铺模式适合版权保护，居中模式适合盖章场景</li>
+            <li>Pro会员水印不含「未购买」标记，更加专业</li>
+        </ul>
+    </div>
+</div>
+
+<!-- ========================================
+     功能6：图片压缩（新增）
+     ======================================== -->
+<div class="panel" id="panel-imgcompress">
+    <div class="panel-header">
+        <div class="panel-title">🖼️ 图片压缩</div>
+        <div class="panel-desc">批量压缩JPG/PNG/WebP图片，Canvas本地处理，保护隐私</div>
+        <div class="usage-badge" id="imgcompressUsageBadge">今日剩余：5张</div>
+    </div>
+    <div class="card">
+        <div class="upload-zone" id="imgCompressDropZone"
+             ondragover="handleDragOver(event,'imgCompressDropZone')"
+             ondragleave="handleDragLeave('imgCompressDropZone')"
+             ondrop="handleImgCompressDrop(event)">
+            <input type="file" id="imgCompressInput" accept=".jpg,.jpeg,.png,.webp" multiple
+                   onchange="handleImgCompressFiles(event)">
+            <div class="upload-icon">🖼️</div>
+            <div class="upload-title">点击或拖拽上传图片</div>
+            <div class="upload-hint">支持批量上传 JPG / PNG / WebP · 免费5张/天</div>
+        </div>
+
+        <!-- 质量滑块 -->
+        <div class="quality-slider-wrap" id="imgCompressSliderWrap" style="display:none;margin-top:16px;">
+            <div class="quality-label">
+                <span class="settings-label">压缩质量</span>
+                <span class="quality-value" id="qualityVal">75</span>
+                <span style="font-size:12px;color:#94A3B8;">%</span>
+            </div>
+            <input type="range" class="quality-slider" id="qualitySlider"
+                   min="10" max="90" value="75"
+                   oninput="updateQualityLabel(this.value)">
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:#94A3B8;margin-top:4px;">
+                <span>极限压缩 (10%)</span>
+                <span>高质量 (90%)</span>
+            </div>
+        </div>
+
+        <!-- 图片列表 -->
+        <div id="imgCompressList" style="margin-top:16px;"></div>
+        <div class="empty-state" id="imgCompressEmpty">
+            <div class="empty-icon">🖼️</div>
+            <p>上传图片后，在此查看压缩对比</p>
+        </div>
+
+        <!-- 操作按钮 -->
+        <div id="imgCompressBtns" style="display:none;">
+            <button class="btn-primary" onclick="startImgCompress()" id="btnImgCompress">
+                ⚡ 开始压缩
+            </button>
+            <button class="btn-primary btn-download-pulse" id="btnDownloadZip"
+                    onclick="downloadAllImgCompressed()"
+                    style="display:none;margin-top:10px;background:linear-gradient(135deg,#10B981,#059669);">
+                📦 打包下载全部（ZIP）
+            </button>
+        </div>
+    </div>
+    <div class="tips-box">
+        <div class="tips-title">💡 使用技巧</div>
+        <ul class="tips-list">
+            <li>质量75%为推荐值，肉眼几乎看不出差异但体积大幅减小</li>
+            <li>PNG图片压缩后格式为JPEG，透明背景会变为白色</li>
+            <li>Pro会员每天可压缩50张，免费用户每天5张</li>
+        </ul>
+    </div>
+</div>
+
+</div><!-- 左侧功能区 end -->
+
+<!-- ===== 右侧边栏 ===== -->
+<div class="sidebar">
+    <div class="card" style="padding:0;overflow:hidden;">
+        <div class="ad-sidebar">📢 广告位招租<br>300×250</div>
+    </div>
+    <div class="pro-sidebar-card">
+        <div style="font-size:30px;margin-bottom:6px;">👑</div>
+        <h3>解锁 Pro 会员</h3>
+        <p>无限次使用 · 极限压缩 · 无标记水印 · 去除广告</p>
+        <div class="pro-price">¥9.9<span>/月</span></div>
+        <div style="font-size:12px;opacity:0.7;margin-top:4px;">或 ¥59/年，节省40%</div>
+        <!-- 动态今日开通人数 -->
+        <div class="pro-today-count" id="proTodayCount">今日已有 -- 人开通</div>
+        <button class="btn-upgrade" onclick="openProModal()">立即开通 →</button>
+    </div>
+    <div class="card">
+        <div style="font-size:14px;font-weight:600;color:var(--title-color);margin-bottom:10px;">📌 使用说明</div>
+        <div style="font-size:12px;color:var(--text-color);line-height:1.9;">
+            ✅ 图片转PDF / PDF合并 / 压缩：<strong>3次/天</strong><br>
+            ✅ PDF加密&解密：<strong>各2次/天</strong><br>
+            ✅ PDF水印：<strong>3次/天</strong><br>
+            ✅ 图片压缩：<strong>5张/天</strong><br>
+            ✅ 看广告可额外解锁1次<br>
+            ✅ Pro会员不限次数
+        </div>
+    </div>
+</div>
+
+</div><!-- main-container end -->
+
+<!-- ===== 底部 ===== -->
+<div class="footer">
+    🎉 已有 <strong id="userCount"></strong> 位用户使用本工具 · PDF工具箱 · 完全免费 · 保护隐私
+</div>
+
+<!-- ===== Pro会员弹窗 ===== -->
+<div class="modal-overlay hidden" id="proModal">
+    <div class="modal">
+        <div class="ad-countdown" id="adCountdown">
+            <div style="font-size:13px;color:#94A3B8;">广告播放中，请稍候...</div>
+            <div class="countdown-number" id="countdownNum">15</div>
+            <div style="font-size:13px;color:#94A3B8;">秒后自动解锁本次使用</div>
+            <div style="margin-top:16px;padding:16px;background:#2D3748;border-radius:8px;color:#A0AEC0;font-size:12px;">
+                📺 广告展示区域（实际接入广告SDK后替换）
+            </div>
+        </div>
+        <div id="proPaySection">
+            <div class="modal-header">
+                <div class="modal-icon">👑</div>
+                <div class="modal-title">解锁PDF工具箱 · 无限使用</div>
+                <div class="modal-subtitle">告别次数限制，畅享全部高级功能</div>
+            </div>
+            <ul class="feature-list">
+                <li>全部功能无限次使用</li>
+                <li>极限PDF压缩专属功能</li>
+                <li>PDF水印无「未购买」标记</li>
+                <li>图片压缩50张/天（免费5张）</li>
+                <li>页面去广告，清爽体验</li>
+            </ul>
+            <div class="price-section">
+                <div class="price-card selected" onclick="selectPlan('month',this)">
+                    <div class="price">¥9.9</div>
+                    <div class="period">每月</div>
+                </div>
+                <div class="price-card" onclick="selectPlan('year',this)">
+                    <div class="price">¥59</div>
+                    <div class="period">每年</div>
+                    <div class="save">省¥59.8</div>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-watch-ad" onclick="startWatchAd()">📺 看15秒广告，免费解锁1次</button>
+                <button class="btn-pay" onclick="handlePayment()">👑 立即开通Pro会员</button>
+                <button class="btn-close-modal" onclick="closeProModal()">稍后再说</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== PDF预览弹窗 ===== -->
+<div class="modal-overlay hidden" id="pdfPreviewModal">
+    <div class="modal pdf-preview-modal">
+        <div class="modal-header">
+            <div class="modal-title" style="font-size:16px;" id="previewModalTitle">PDF预览</div>
+            <div class="modal-subtitle" id="previewModalSubtitle">第1页缩略图</div>
+        </div>
+        <canvas id="pdfPreviewCanvas" class="pdf-preview-canvas"></canvas>
+        <button class="btn-primary" onclick="closePdfPreview()"
+                style="margin-top:16px;background:#64748B;">关闭预览</button>
+    </div>
+</div>
+
+<!-- ===== Loading ===== -->
+<div class="processing-overlay" id="processingOverlay">
+    <div class="spinner"></div>
+    <div class="processing-text" id="processingText">处理中，请稍候...</div>
+</div>
+
+<!-- ===== Toast ===== -->
+<div class="toast" id="toast"></div>
+
+
+<script>
+// =============================================
+// ===== 全局状态管理 =====
+// =============================================
+const state = {
+    // 图片转PDF
+    imgFiles: [],
+    orientation: 'portrait',
+    paperSize: 'a4',
+
+    // PDF合并
+    mergeFiles: [],    // { file, name, size, pageCount }
+
+    // PDF压缩
+    compressFile: null,
+    compressLevel: 70,
+    compressedBytes: null,
+
+    // PDF加密/解密
+    encryptFile: null,
+    decryptFile: null,
+    encryptMode: 'encrypt', // 'encrypt' | 'decrypt'
+
+    // PDF水印
+    watermarkFile: null,
+    wmType: 'text',      // 'text' | 'image'
+    wmLayout: 'tile',    // 'tile' | 'center'
+    wmImgLayout: 'tile',
+    wmImgDataUrl: null,
+
+    // 图片压缩
+    imgCompressFiles: [], // { file, dataUrl, name, size, compressedBlob, compressedSize }
+    imgCompressQuality: 0.75,
+
+    // 通用
+    selectedPlan: 'month',
+    isPro: false,
+    adUnlockCallback: null,
+    dragSrcIndex: null,
+};
+
+// ===== 各功能每日免费次数配置 =====
+const FEATURE_KEYS = {
+    img2pdf:     'usage_img2pdf',
+    merge:       'usage_merge',
+    compress:    'usage_compress',
+    encrypt:     'usage_encrypt',
+    decrypt:     'usage_decrypt',
+    watermark:   'usage_watermark',
+    imgcompress: 'usage_imgcompress',
+};
+const MAX_FREE_USES = {
+    img2pdf:     3,
+    merge:       3,
+    compress:    3,
+    encrypt:     2,
+    decrypt:     2,
+    watermark:   3,
+    imgcompress: 5,
+};
+
+// =============================================
+// ===== 页面初始化 =====
+// =============================================
+(function initPage() {
+    // 底部用户数（首次随机，后续不变）
+    let count = localStorage.getItem('site_user_count');
+    if (!count) {
+        count = Math.floor(Math.random() * (5680 - 3280 + 1)) + 3280;
+        localStorage.setItem('site_user_count', count);
+    }
+    document.getElementById('userCount').textContent = Number(count).toLocaleString();
+
+    // 今日Pro开通人数（每天随机一次，范围18-56）
+    const todayKey = 'pro_today_' + new Date().toDateString();
+    let todayCount = localStorage.getItem(todayKey);
+    if (!todayCount) {
+        todayCount = Math.floor(Math.random() * (56 - 18 + 1)) + 18;
+        localStorage.setItem(todayKey, todayCount);
+    }
+    document.getElementById('proTodayCount').textContent = `今日已有 ${todayCount} 人开通`;
+
+    // 检查Pro状态
+    checkProStatus();
+    // 检查次数重置
+    checkAndResetUsage();
+    // 更新所有徽章
+    updateAllUsageBadges();
+    // 初始化水印预览
+    updateWatermarkPreview();
+    // 定时检查是否需要重置次数
+    setInterval(checkAndResetUsage, 60000);
+})();
+
+// =============================================
+// ===== 每日次数管理系统 =====
+// =============================================
+
+/** 检查是否跨天，跨天则重置所有计数 */
+function checkAndResetUsage() {
+    const today    = new Date().toDateString();
+    const lastDate = localStorage.getItem('usage_date');
+    if (lastDate !== today) {
+        localStorage.setItem('usage_date', today);
+        Object.values(FEATURE_KEYS).forEach(k => localStorage.setItem(k, '0'));
+        updateAllUsageBadges();
+    }
+}
+function getUsedCount(feature) {
+    return parseInt(localStorage.getItem(FEATURE_KEYS[feature]) || '0');
+}
+function getRemainingCount(feature) {
+    if (state.isPro) return Infinity;
+    return Math.max(0, MAX_FREE_USES[feature] - getUsedCount(feature));
+}
+function consumeUsage(feature) {
+    localStorage.setItem(FEATURE_KEYS[feature], (getUsedCount(feature) + 1).toString());
+    updateUsageBadge(feature);
+}
+
+/** 更新单个功能的次数徽章 */
+function updateUsageBadge(feature) {
+    const badge = document.getElementById(feature + 'UsageBadge');
+    if (!badge) return;
+    if (state.isPro) {
+        badge.textContent = '👑 Pro会员 · 无限次';
+        badge.className = 'usage-badge';
+        return;
+    }
+    const max       = MAX_FREE_USES[feature];
+    const remaining = getRemainingCount(feature);
+    // 加密/解密特殊显示
+    if (feature === 'encrypt') {
+        const decRemain = getRemainingCount('decrypt');
+        badge.textContent = `今日剩余：加密${remaining}次 · 解密${decRemain}次`;
+    } else {
+        const unit = feature === 'imgcompress' ? '张' : '次';
+        badge.textContent = `今日剩余：${remaining}${unit}`;
+    }
+    badge.className = 'usage-badge' + (remaining === 0 ? ' danger' : remaining === 1 ? ' warning' : '');
+}
+function updateAllUsageBadges() {
+    Object.keys(FEATURE_KEYS).forEach(f => {
+        if (f !== 'decrypt') updateUsageBadge(f); // decrypt在encrypt徽章里显示
+    });
+}
+
+/**
+ * 检查次数并执行，次数不足则弹Pro弹窗
+ */
+function checkUsageAndRun(feature, callback) {
+    if (state.isPro) { callback(); return; }
+    const remaining = getRemainingCount(feature);
+    if (remaining > 0) {
+        consumeUsage(feature);
+        callback();
+    } else {
+        state.adUnlockCallback = callback;
+        openProModal();
+        showToast('今日次数已用完，看广告解锁或开通Pro 🎯');
+    }
+}
+
+// =============================================
+// ===== Tab切换（支持桌面滚动Tab + 移动端下拉）=====
+// =============================================
+
+/** 切换功能面板，通过data-tab属性查找，不依赖event */
+function switchTab(tabName) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('panel-' + tabName).classList.add('active');
+    // 更新桌面端Tab高亮
+    document.querySelectorAll('.nav-tab').forEach(t => {
+        t.classList.toggle('active', t.dataset.tab === tabName);
+    });
+    // 更新移动端下拉高亮和标签文字
+    document.querySelectorAll('.nav-more-item').forEach(t => {
+        t.classList.toggle('active', t.dataset.tab === tabName);
+        if (t.dataset.tab === tabName) {
+            document.getElementById('navMoreLabel').textContent = t.textContent.trim();
+        }
+    });
+}
+
+/** 切换移动端更多菜单显示 */
+function toggleMoreMenu() {
+    document.getElementById('navMoreDropdown').classList.toggle('show');
+}
+function closeMoreMenu() {
+    document.getElementById('navMoreDropdown').classList.remove('show');
+}
+// 点击其他区域关闭更多菜单
+document.addEventListener('click', e => {
+    if (!e.target.closest('#navMoreBtn') && !e.target.closest('#navMoreDropdown')) {
+        closeMoreMenu();
+    }
+});
+
+// =============================================
+// ===== 功能1：图片转PDF =====
+// =============================================
+function handleImgFiles(event) {
+    addImgFiles(Array.from(event.target.files));
+    event.target.value = '';
+}
+function handleImgDrop(event) {
+    event.preventDefault();
+    handleDragLeave('img2pdfDropZone');
+    const files = Array.from(event.dataTransfer.files).filter(f =>
+        ['image/jpeg','image/png','image/webp'].includes(f.type));
+    if (files.length) addImgFiles(files);
+}
+function addImgFiles(files) {
+    files.forEach(file => {
+        if (!['image/jpeg','image/png','image/webp'].includes(file.type)) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+            state.imgFiles.push({ file, dataUrl: e.target.result, name: file.name, size: file.size });
+            renderImgFileList();
+        };
+        reader.readAsDataURL(file);
+    });
+}
+function renderImgFileList() {
+    const container = document.getElementById('imgFileList');
+    const empty     = document.getElementById('img2pdfEmpty');
+    const settings  = document.getElementById('img2pdfSettings');
+    const btn       = document.getElementById('btnImg2Pdf');
+    const total     = state.imgFiles.length;
+    if (total === 0) {
+        container.innerHTML = ''; empty.style.display = 'block';
+        settings.style.display = 'none'; btn.disabled = true; return;
+    }
+    empty.style.display = 'none'; settings.style.display = 'block'; btn.disabled = false;
+    container.innerHTML = state.imgFiles.map((item, i) => `
+        <div class="file-item" draggable="true"
+             ondragstart="onFileDragStart(event,${i},'img')"
+             ondragover="onFileDragOver(event,${i},'img')"
+             ondrop="onFileDrop(event,${i},'img')"
+             ondragend="onFileDragEnd('img')" id="img-item-${i}">
+            <span class="drag-handle">⋮⋮</span>
+            <img class="thumb" src="${item.dataUrl}" alt="${item.name}">
+            <div class="file-info">
+                <div class="file-name">${item.name}</div>
+                <div class="file-meta">${formatSize(item.size)}</div>
+            </div>
+            <div class="sort-btns">
+                <button class="btn-sort" onclick="moveFile('img',${i},-1)" ${i===0?'disabled':''}>▲</button>
+                <button class="btn-sort" onclick="moveFile('img',${i},1)" ${i===total-1?'disabled':''}>▼</button>
+            </div>
+            <button class="btn-remove" onclick="removeImgFile(${i})">✕</button>
+        </div>`).join('');
+}
+function removeImgFile(i) { state.imgFiles.splice(i,1); renderImgFileList(); }
+async function generateImgToPdf() {
+    if (!state.imgFiles.length) { showToast('请先上传图片 📷'); return; }
+    checkUsageAndRun('img2pdf', async () => {
+        showProcessing('正在生成PDF...');
+        try {
+            const { jsPDF } = window.jspdf;
+            const orientation = state.orientation === 'portrait' ? 'p' : 'l';
+            const pdf = new jsPDF({ orientation, unit: 'mm', format: state.paperSize });
+            for (let i = 0; i < state.imgFiles.length; i++) {
+                if (i > 0) pdf.addPage(state.paperSize, orientation);
+                const imgData  = state.imgFiles[i].dataUrl;
+                const imgProps = pdf.getImageProperties(imgData);
+                const pdfW = pdf.internal.pageSize.getWidth();
+                const pdfH = pdf.internal.pageSize.getHeight();
+                let w = pdfW, h = (imgProps.height * pdfW) / imgProps.width;
+                if (h > pdfH) { h = pdfH; w = (imgProps.width * pdfH) / imgProps.height; }
+                pdf.addImage(imgData, 'JPEG', (pdfW-w)/2, (pdfH-h)/2, w, h);
+            }
+            pdf.save(`PDF工具箱_图片转PDF_${formatDate()}.pdf`);
+            hideProcessing(); showToast(`✅ 生成成功！共${state.imgFiles.length}张图片`);
+        } catch(err) { hideProcessing(); showToast('❌ 生成失败：' + err.message); }
+    });
+}
+function selectOrientation(value, el) {
+    state.orientation = value;
+    document.querySelectorAll('#panel-img2pdf .radio-btn').forEach(b => {
+        if (b.textContent.includes('竖版') || b.textContent.includes('横版')) b.classList.remove('selected');
+    });
+    el.classList.add('selected');
+}
+function selectPaperSize(value, el) {
+    state.paperSize = value;
+    document.querySelectorAll('#panel-img2pdf .radio-btn').forEach(b => {
+        if (b.textContent === 'A4' || b.textContent === 'Letter') b.classList.remove('selected');
+    });
+    el.classList.add('selected');
+}
+
+// =============================================
+// ===== 功能2：PDF合并（含页数显示和预览）=====
+// =============================================
+function handleMergeFiles(event) {
+    addMergeFiles(Array.from(event.target.files));
+    event.target.value = '';
+}
+function handleMergeDrop(event) {
+    event.preventDefault();
+    handleDragLeave('mergeDropZone');
+    const files = Array.from(event.dataTransfer.files).filter(f => f.type === 'application/pdf');
+    if (files.length) addMergeFiles(files);
+}
+
+/** 添加PDF到合并列表，同时读取页数 */
+async function addMergeFiles(files) {
+    for (const file of files) {
+        if (file.type !== 'application/pdf') continue;
+        const entry = { file, name: file.name, size: file.size, pageCount: '...' };
+        state.mergeFiles.push(entry);
+        renderMergeFileList();
+        // 异步读取页数
+        try {
+            const ab  = await readFileAsArrayBuffer(file);
+            const pdf = await PDFLib.PDFDocument.load(ab, { ignoreEncryption: true });
+            entry.pageCount = pdf.getPageCount();
+        } catch(e) {
+            entry.pageCount = '?';
+        }
+        renderMergeFileList();
+    }
+}
+
+function renderMergeFileList() {
+    const container = document.getElementById('mergeFileList');
+    const empty     = document.getElementById('mergeEmpty');
+    const btn       = document.getElementById('btnMerge');
+    const total     = state.mergeFiles.length;
+    if (total === 0) {
+        container.innerHTML = ''; empty.style.display = 'block'; btn.disabled = true; return;
+    }
+    empty.style.display = 'none'; btn.disabled = total < 2;
+    container.innerHTML = state.mergeFiles.map((item, i) => `
+        <div class="file-item" draggable="true"
+             ondragstart="onFileDragStart(event,${i},'merge')"
+             ondragover="onFileDragOver(event,${i},'merge')"
+             ondrop="onFileDrop(event,${i},'merge')"
+             ondragend="onFileDragEnd('merge')" id="merge-item-${i}">
+            <span class="drag-handle">⋮⋮</span>
+            <div class="file-pdf-icon">📄</div>
+            <div class="file-info">
+                <div class="file-name">${item.name}</div>
+                <div class="file-meta">${formatSize(item.size)} · ${item.pageCount} 页</div>
+            </div>
+            <!-- 预览按钮 -->
+            <button class="btn-preview" onclick="previewMergePdf(${i})">🔍 预览</button>
+            <div class="sort-btns">
+                <button class="btn-sort" onclick="moveFile('merge',${i},-1)" ${i===0?'disabled':''}>▲</button>
+                <button class="btn-sort" onclick="moveFile('merge',${i},1)" ${i===total-1?'disabled':''}>▼</button>
+            </div>
+            <button class="btn-remove" onclick="removeMergeFile(${i})">✕</button>
+        </div>`).join('');
+}
+function removeMergeFile(i) { state.mergeFiles.splice(i,1); renderMergeFileList(); }
+
+/**
+ * 预览PDF第一页（使用Canvas渲染）
+ * 注意：此处用简单的Canvas展示，不依赖PDF.js
+ * 实际预览使用 createObjectURL + iframe 方式展示
+ */
+async function previewMergePdf(index) {
+    const item = state.mergeFiles[index];
+    if (!item) return;
+    // 用iframe方式弹出预览（兼容性最好）
+    const url = URL.createObjectURL(item.file);
+    // 创建临时预览弹窗
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.style.zIndex = '2000';
+    overlay.innerHTML = `
+        <div class="modal" style="max-width:560px;padding:20px;">
+            <div style="font-weight:700;font-size:16px;color:var(--title-color);margin-bottom:12px;">
+                🔍 预览：${item.name}
+            </div>
+            <iframe src="${url}" style="width:100%;height:400px;border:1px solid var(--border);border-radius:8px;"></iframe>
+            <div style="font-size:12px;color:#94A3B8;margin-top:8px;">共 ${item.pageCount} 页 · ${formatSize(item.size)}</div>
+            <button onclick="this.closest('.modal-overlay').remove();URL.revokeObjectURL('${url}')"
+                    class="btn-primary" style="margin-top:12px;background:#64748B;">关闭预览</button>
+        </div>`;
+    overlay.addEventListener('click', e => {
+        if (e.target === overlay) { overlay.remove(); URL.revokeObjectURL(url); }
+    });
+    document.body.appendChild(overlay);
+}
+function closePdfPreview() {
+    document.getElementById('pdfPreviewModal').classList.add('hidden');
+}
+
+async function mergePdfs() {
+    if (state.mergeFiles.length < 2) { showToast('请至少上传2个PDF 📑'); return; }
+    checkUsageAndRun('merge', async () => {
+        showProcessing('正在合并PDF...');
+        try {
+            const { PDFDocument } = PDFLib;
+            const merged = await PDFDocument.create();
+            for (const item of state.mergeFiles) {
+                const ab  = await readFileAsArrayBuffer(item.file);
+                const pdf = await PDFDocument.load(ab, { ignoreEncryption: true });
+                const pages = await merged.copyPages(pdf, pdf.getPageIndices());
+                pages.forEach(p => merged.addPage(p));
+            }
+            const bytes = await merged.save();
+            downloadBytes(bytes, `PDF工具箱_合并_${formatDate()}.pdf`);
+            hideProcessing(); showToast(`✅ 合并成功！共${state.mergeFiles.length}个文件`);
+        } catch(err) { hideProcessing(); showToast('❌ 合并失败：' + err.message); }
+    });
+}
+
+// =============================================
+// ===== 功能3：PDF压缩 =====
+// =============================================
+function handleCompressFile(event) {
+    const file = event.target.files[0];
+    if (file) { setCompressFile(file); event.target.value = ''; }
+}
+function handleCompressDrop(event) {
+    event.preventDefault(); handleDragLeave('compressDropZone');
+    const file = event.dataTransfer.files[0];
+    if (file && file.type === 'application/pdf') setCompressFile(file);
+}
+function setCompressFile(file) {
+    state.compressFile = file; state.compressedBytes = null;
+    document.getElementById('compressFileName').textContent = file.name;
+    document.getElementById('compressFileSize').textContent = `原始大小：${formatSize(file.size)}`;
+    document.getElementById('compressFileInfo').style.display = 'block';
+    document.getElementById('compressLevelSection').style.display = 'block';
+    document.getElementById('compressResult').classList.remove('show');
+    document.getElementById('btnCompress').disabled = false;
+    // 移除下载按钮脉冲
+    document.getElementById('btnDownloadCompressed').classList.remove('btn-download-pulse');
+}
+function clearCompressFile() {
+    state.compressFile = null; state.compressedBytes = null;
+    document.getElementById('compressFileInfo').style.display = 'none';
+    document.getElementById('compressLevelSection').style.display = 'none';
+    document.getElementById('compressResult').classList.remove('show');
+    document.getElementById('btnCompress').disabled = true;
+}
+function selectCompressLevel(level, el) {
+    state.compressLevel = level;
+    document.querySelectorAll('.compress-level').forEach(l => l.classList.remove('selected'));
+    el.classList.add('selected');
+}
+function selectCompressLevelPro(level, el) {
+    if (!state.isPro) {
+        state.adUnlockCallback = () => selectCompressLevel(level, el);
+        openProModal(); showToast('极限压缩为Pro专属 👑'); return;
+    }
+    selectCompressLevel(level, el);
+}
+async function compressPdf() {
+    if (!state.compressFile) { showToast('请先上传PDF 📄'); return; }
+    if (state.compressLevel === 30 && !state.isPro) {
+        state.adUnlockCallback = () => compressPdf(); openProModal(); return;
+    }
+    checkUsageAndRun('compress', async () => {
+        showProcessing('正在压缩PDF...');
+        try {
+            const { PDFDocument } = PDFLib;
+            const ab     = await readFileAsArrayBuffer(state.compressFile);
+            const pdfDoc = await PDFDocument.load(ab, { ignoreEncryption: true });
+            const useObjectStreams = state.compressLevel < 70;
+            const pdfBytes = await pdfDoc.save({ useObjectStreams });
+            const originalSize   = state.compressFile.size;
+            const compressedSize = pdfBytes.length;
+            const saved          = originalSize - compressedSize;
+            const saveRatePct    = originalSize > 0 ? Math.round((saved / originalSize) * 100) : 0;
+            state.compressedBytes = pdfBytes;
+            document.getElementById('origSize').textContent  = formatSize(originalSize);
+            document.getElementById('newSize').textContent   = formatSize(compressedSize);
+            document.getElementById('saveRate').textContent  =
+                saveRatePct >= 0 ? `-${saveRatePct}%` : `+${Math.abs(saveRatePct)}%`;
+            document.getElementById('compressResult').classList.add('show');
+            // 下载按钮添加脉冲动画
+            document.getElementById('btnDownloadCompressed').classList.add('btn-download-pulse');
+            hideProcessing();
+            showToast(saveRatePct > 0 ? `✅ 压缩完成，节省${saveRatePct}%` : `✅ 完成（PDF结构已优化）`);
+        } catch(err) { hideProcessing(); showToast('❌ 压缩失败：' + err.message); }
+    });
+}
+function downloadCompressed() {
+    if (!state.compressedBytes) { showToast('请先执行压缩'); return; }
+    downloadBytes(state.compressedBytes, state.compressFile.name.replace(/\.pdf$/i,'') + '_compressed.pdf');
+    showToast('⬇️ 开始下载...');
+}
+
+// =============================================
+// ===== 功能4：PDF加密 / 解密（新增）=====
+// =============================================
+
+/** 切换加密/解密模式 */
+function switchEncryptMode(mode) {
+    state.encryptMode = mode;
+    document.getElementById('tabEncrypt').classList.toggle('active', mode === 'encrypt');
+    document.getElementById('tabDecrypt').classList.toggle('active', mode === 'decrypt');
+    document.getElementById('encryptSection').style.display = mode === 'encrypt' ? 'block' : 'none';
+    document.getElementById('decryptSection').style.display = mode === 'decrypt' ? 'block' : 'none';
+}
+
+function handleEncryptDrop(event, mode) {
+    event.preventDefault();
+    handleDragLeave(mode === 'encrypt' ? 'encryptDropZone' : 'decryptDropZone');
+    const file = event.dataTransfer.files[0];
+    if (file && file.type === 'application/pdf') setEncryptFile(file, mode);
+}
+function handleEncryptFile(event, mode) {
+    const file = event.target.files[0];
+    if (file) { setEncryptFile(file, mode); event.target.value = ''; }
+}
+
+/** 设置待加密/解密的文件 */
+function setEncryptFile(file, mode) {
+    if (mode === 'encrypt') {
+        state.encryptFile = file;
+        document.getElementById('encryptFileName').textContent = file.name;
+        document.getElementById('encryptFileSize').textContent = formatSize(file.size);
+        document.getElementById('encryptFileInfo').style.display = 'block';
+        document.getElementById('encryptFormSection').style.display = 'block';
+    } else {
+        state.decryptFile = file;
+        document.getElementById('decryptFileName').textContent = file.name;
+        document.getElementById('decryptFileSize').textContent = formatSize(file.size);
+        document.getElementById('decryptFileInfo').style.display = 'block';
+        document.getElementById('decryptFormSection').style.display = 'block';
+    }
+}
+function clearEncryptFile() {
+    state.encryptFile = null;
+    document.getElementById('encryptFileInfo').style.display = 'none';
+    document.getElementById('encryptFormSection').style.display = 'none';
+    document.getElementById('encryptPassword').value = '';
+    document.getElementById('encryptPasswordConfirm').value = '';
+    document.getElementById('encryptStrengthBar').style.width = '0%';
+}
+function clearDecryptFile() {
+    state.decryptFile = null;
+    document.getElementById('decryptFileInfo').style.display = 'none';
+    document.getElementById('decryptFormSection').style.display = 'none';
+    document.getElementById('decryptPassword').value = '';
+}
+
+/** 密码强度可视化 */
+function updatePasswordStrength(inputId, barId) {
+    const pwd = document.getElementById(inputId).value;
+    const bar = document.getElementById(barId);
+    let strength = 0;
+    if (pwd.length >= 4) strength += 25;
+    if (pwd.length >= 8) strength += 25;
+    if (/[A-Z]/.test(pwd) || /[0-9]/.test(pwd)) strength += 25;
+    if (/[^A-Za-z0-9]/.test(pwd)) strength += 25;
+    bar.style.width = strength + '%';
+    bar.style.background = strength < 50 ? '#EF4444' : strength < 75 ? '#F59E0B' : '#10B981';
+}
+
+/**
+ * 执行PDF加密
+ * pdf-lib 支持通过 encrypt 选项设置用户密码
+ */
+async function doEncryptPdf() {
+    if (!state.encryptFile) { showToast('请先上传PDF 📄'); return; }
+    const pwd     = document.getElementById('encryptPassword').value.trim();
+    const pwdConf = document.getElementById('encryptPasswordConfirm').value.trim();
+    if (!pwd) { showToast('请输入密码'); return; }
+    if (pwd.length < 4) { showToast('密码至少4位'); return; }
+    if (pwd !== pwdConf) { showToast('两次密码不一致'); return; }
+
+    checkUsageAndRun('encrypt', async () => {
+        showProcessing('正在加密PDF...');
+        try {
+            const { PDFDocument } = PDFLib;
+            const ab     = await readFileAsArrayBuffer(state.encryptFile);
+            const pdfDoc = await PDFDocument.load(ab, { ignoreEncryption: true });
+            // pdf-lib 通过加密选项设置密码
+            const pdfBytes = await pdfDoc.save({
+                userPassword: pwd,  // 打开密码
+                ownerPassword: pwd + '_owner', // 所有者密码（内部）
+                permissions: {
+                    printing: 'lowResolution',
+                    modifying: false,
+                    copying: false,
+                    annotating: false,
+                },
+            });
+            downloadBytes(pdfBytes, state.encryptFile.name.replace(/\.pdf$/i,'') + '_加密.pdf');
+            hideProcessing();
+            showToast('✅ 加密成功！请妥善保管密码');
+        } catch(err) {
+            hideProcessing();
+            showToast('❌ 加密失败：' + err.message);
+        }
+    });
+}
+
+/**
+ * 执行PDF解密
+ * 使用正确密码加载后，以无密码方式重新保存
+ */
+async function doDecryptPdf() {
+    if (!state.decryptFile) { showToast('请先上传加密PDF 🔒'); return; }
+    const pwd = document.getElementById('decryptPassword').value.trim();
+    if (!pwd) { showToast('请输入密码'); return; }
+
+    checkUsageAndRun('decrypt', async () => {
+        showProcessing('正在解密PDF...');
+        try {
+            const { PDFDocument } = PDFLib;
+            const ab = await readFileAsArrayBuffer(state.decryptFile);
+            let pdfDoc;
+            try {
+                // 尝试用密码加载
+                pdfDoc = await PDFDocument.load(ab, { password: pwd });
+            } catch(e) {
+                hideProcessing();
+                showToast('❌ 密码错误，请重试');
+                return;
+            }
+            // 重新保存（不设密码即为解密）
+            const pdfBytes = await pdfDoc.save();
+            downloadBytes(pdfBytes, state.decryptFile.name.replace(/\.pdf$/i,'') + '_解密.pdf');
+            hideProcessing();
+            showToast('✅ 解密成功！');
+        } catch(err) {
+            hideProcessing();
+            showToast('❌ 解密失败：' + err.message);
+        }
+    });
+}
+
+// =============================================
+// ===== 功能5：PDF水印（新增）=====
+// =============================================
+
+function handleWatermarkFile(event) {
+    const file = event.target.files[0];
+    if (file) { setWatermarkFile(file); event.target.value = ''; }
+}
+function handleWatermarkDrop(event) {
+    event.preventDefault(); handleDragLeave('watermarkDropZone');
+    const file = event.dataTransfer.files[0];
+    if (file && file.type === 'application/pdf') setWatermarkFile(file);
+}
+function setWatermarkFile(file) {
+    state.watermarkFile = file;
+    document.getElementById('watermarkFileName').textContent = file.name;
+    document.getElementById('watermarkFileSize').textContent = formatSize(file.size);
+    document.getElementById('watermarkFileInfo').style.display = 'block';
+    document.getElementById('watermarkSettings').style.display = 'block';
+    // 免费用户提示
+    document.getElementById('wmFreeNotice').style.display = state.isPro ? 'none' : 'block';
+    updateWatermarkPreview();
+}
+function clearWatermarkFile() {
+    state.watermarkFile = null;
+    document.getElementById('watermarkFileInfo').style.display = 'none';
+    document.getElementById('watermarkSettings').style.display = 'none';
+}
+
+/** 切换水印类型（文字/图片）*/
+function switchWatermarkType(type) {
+    state.wmType = type;
+    document.getElementById('tabWmText').classList.toggle('active', type === 'text');
+    document.getElementById('tabWmImg').classList.toggle('active', type === 'image');
+    document.getElementById('wmTextSection').style.display = type === 'text' ? 'block' : 'none';
+    document.getElementById('wmImgSection').style.display  = type === 'image' ? 'block' : 'none';
+    updateWatermarkPreview();
+}
+
+function selectWmLayout(layout, el) {
+    state.wmLayout = layout;
+    document.querySelectorAll('#wmTextSection .radio-btn').forEach(b => b.classList.remove('selected'));
+    el.classList.add('selected');
+    updateWatermarkPreview();
+}
+function selectWmImgLayout(layout, el) {
+    state.wmImgLayout = layout;
+    document.querySelectorAll('#wmImgLayoutBtns .radio-btn').forEach(b => b.classList.remove('selected'));
+    el.classList.add('selected');
+    updateWatermarkPreview();
+}
+
+function handleWmImgFile(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+        state.wmImgDataUrl = e.target.result;
+        document.getElementById('wmImgThumb').src = e.target.result;
+        document.getElementById('wmImgName').textContent = file.name;
+        document.getElementById('wmImgInfo').style.display = 'block';
+        updateWatermarkPreview();
+    };
+    reader.readAsDataURL(file);
+    event.target.value = '';
+}
+function clearWmImg() {
+    state.wmImgDataUrl = null;
+    document.getElementById('wmImgInfo').style.display = 'none';
+    document.getElementById('wmImgThumb').src = '';
+    updateWatermarkPreview();
+}
+
+/** 更新水印实时预览（Canvas绘制） */
+function updateWatermarkPreview() {
+    const layer = document.getElementById('previewWmLayer');
+    if (!layer) return;
+    layer.innerHTML = '';
+
+    if (state.wmType === 'text') {
+        const text    = document.getElementById('wmText')?.value || '水印文字';
+        const color   = document.getElementById('wmColor')?.value || '#FF0000';
+        const angle   = parseInt(document.getElementById('wmAngle')?.value || '-30');
+        const opacity = parseInt(document.getElementById('wmOpacity')?.value || '35') / 100;
+        const layout  = state.wmLayout;
+
+        if (layout === 'center') {
+            // 居中单个水印
+            const span = document.createElement('span');
+            span.className = 'watermark-preview-text';
+            span.textContent = text;
+            span.style.cssText = `color:${color};opacity:${opacity};transform:rotate(${angle}deg);font-size:18px;`;
+            layer.appendChild(span);
+        } else {
+            // 平铺水印（3x3网格）
+            layer.style.cssText = `position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:0;`;
+            for (let i = 0; i < 9; i++) {
+                const span = document.createElement('span');
+                span.textContent = text;
+                span.style.cssText = `color:${color};opacity:${opacity};transform:rotate(${angle}deg);
+                    font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;
+                    white-space:nowrap;overflow:hidden;`;
+                layer.appendChild(span);
+            }
+        }
+    } else if (state.wmType === 'image' && state.wmImgDataUrl) {
+        const opacity  = parseInt(document.getElementById('wmImgOpacity')?.value || '50') / 100;
+        const layout   = state.wmImgLayout;
+        const imgStyle = `max-width:60px;max-height:40px;opacity:${opacity};`;
+        if (layout === 'center') {
+            const img = document.createElement('img');
+            img.src = state.wmImgDataUrl;
+            img.style.cssText = imgStyle;
+            layer.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;';
+            layer.appendChild(img);
+        } else {
+            layer.style.cssText = `position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);`;
+            for (let i = 0; i < 9; i++) {
+                const img = document.createElement('img');
+                img.src = state.wmImgDataUrl;
+                img.style.cssText = `max-width:40px;max-height:28px;opacity:${opacity};margin:auto;display:block;`;
+                const cell = document.createElement('div');
+                cell.style.cssText = 'display:flex;align-items:center;justify-content:center;';
+                cell.appendChild(img);
+                layer.appendChild(cell);
+            }
+        }
+    }
+}
+
+/**
+ * 执行添加水印
+ * 使用pdf-lib在每页绘制文字水印
+ */
+async function doAddWatermark() {
+    if (!state.watermarkFile) { showToast('请先上传PDF 📄'); return; }
+    if (state.wmType === 'image' && !state.wmImgDataUrl) { showToast('请上传水印图片 🖼️'); return; }
+
+    checkUsageAndRun('watermark', async () => {
+        showProcessing('正在添加水印...');
+        try {
+            const { PDFDocument, rgb, degrees } = PDFLib;
+            const ab     = await readFileAsArrayBuffer(state.watermarkFile);
+            const pdfDoc = await PDFDocument.load(ab, { ignoreEncryption: true });
+            const pages  = pdfDoc.getPages();
+
+            if (state.wmType === 'text') {
+                // 文字水印
+                const text    = document.getElementById('wmText').value || '水印';
+                const colorHex= document.getElementById('wmColor').value;
+                const angle   = parseInt(document.getElementById('wmAngle').value || '-30');
+                const opacity = parseInt(document.getElementById('wmOpacity').value || '35') / 100;
+                const layout  = state.wmLayout;
+
+                // 解析颜色
+                const r = parseInt(colorHex.slice(1,3),16)/255;
+                const g = parseInt(colorHex.slice(3,5),16)/255;
+                const b = parseInt(colorHex.slice(5,7),16)/255;
+
+                // 免费用户附加标记
+                const freeTag = !state.isPro ? ' [未购买]' : '';
+
+                for (const page of pages) {
+                    const { width, height } = page.getSize();
+                    const fontSize = Math.min(width, height) * 0.06;
+
+                    if (layout === 'tile') {
+                        // 平铺：按网格排列水印
+                        const cols = 3, rows = 4;
+                        for (let c = 0; c < cols; c++) {
+                            for (let r2 = 0; r2 < rows; r2++) {
+                                const x = (width / cols) * c + (width / cols) / 2;
+                                const y = (height / rows) * r2 + (height / rows) / 2;
+                                page.drawText(text + freeTag, {
+                                    x, y, size: fontSize,
+                                    color: rgb(r, g, b),
+                                    opacity,
+                                    rotate: degrees(angle),
+                                });
+                            }
+                        }
+                    } else {
+                        // 居中
+                        page.drawText(text + freeTag, {
+                            x: width  / 2 - (text.length * fontSize * 0.3),
+                            y: height / 2,
+                            size: fontSize * 1.5,
+                            color: rgb(r, g, b),
+                            opacity,
+                            rotate: degrees(angle),
+                        });
+                    }
+                }
+            } else {
+                // 图片水印
+                const opacity    = parseInt(document.getElementById('wmImgOpacity').value || '50') / 100;
+                const layout     = state.wmImgLayout;
+                const freeTag    = !state.isPro;
+
+                // 将dataUrl转为Uint8Array
+                const imgBytes = await fetchImageBytes(state.wmImgDataUrl);
+                let embeddedImg;
+                try {
+                    embeddedImg = await pdfDoc.embedPng(imgBytes);
+                } catch(e) {
+                    try { embeddedImg = await pdfDoc.embedJpg(imgBytes); } catch(e2) {}
+                }
+                if (!embeddedImg) throw new Error('图片格式不支持');
+
+                for (const page of pages) {
+                    const { width, height } = page.getSize();
+                    const imgW = embeddedImg.width;
+                    const imgH = embeddedImg.height;
+                    const drawW = Math.min(width * 0.2, 120);
+                    const drawH = (imgH / imgW) * drawW;
+
+                    if (layout === 'tile') {
+                        const cols = 3, rows = 4;
+                        for (let c = 0; c < cols; c++) {
+                            for (let r2 = 0; r2 < rows; r2++) {
+                                const x = (width / cols) * c + (width / cols) / 2 - drawW / 2;
+                                const y = (height / rows) * r2 + (height / rows) / 2 - drawH / 2;
+                                page.drawImage(embeddedImg, { x, y, width: drawW, height: drawH, opacity });
+                            }
+                        }
+                    } else {
+                        page.drawImage(embeddedImg, {
+                            x: width/2 - drawW/2, y: height/2 - drawH/2,
+                            width: drawW, height: drawH, opacity,
+                        });
+                    }
+                    // 免费用户附加文字标记
+                    if (freeTag) {
+                        page.drawText('[未购买]', {
+                            x: 10, y: 10, size: 8, color: PDFLib.rgb(0.7,0.7,0.7), opacity: 0.5,
+                        });
+                    }
+                }
+            }
+
+            const pdfBytes = await pdfDoc.save();
+            downloadBytes(pdfBytes, state.watermarkFile.name.replace(/\.pdf$/i,'') + '_水印.pdf');
+            hideProcessing();
+            showToast('✅ 水印添加成功！');
+        } catch(err) {
+            hideProcessing();
+            showToast('❌ 添加失败：' + err.message);
+        }
+    });
+}
+
+/** 将dataUrl转为Uint8Array（用于pdf-lib嵌入图片）*/
+async function fetchImageBytes(dataUrl) {
+    const res   = await fetch(dataUrl);
+    const buf   = await res.arrayBuffer();
+    return new Uint8Array(buf);
+}
+
+// =============================================
+// ===== 功能6：图片压缩（新增）=====
+// =============================================
+
+// 免费每天限制张数
+const IMG_COMPRESS_FREE_LIMIT = 5;
+const IMG_COMPRESS_PRO_LIMIT  = 50;
+
+function handleImgCompressFiles(event) {
+    addImgCompressFiles(Array.from(event.target.files));
+    event.target.value = '';
+}
+function handleImgCompressDrop(event) {
+    event.preventDefault(); handleDragLeave('imgCompressDropZone');
+    const files = Array.from(event.dataTransfer.files).filter(f =>
+        ['image/jpeg','image/png','image/webp'].includes(f.type));
+    if (files.length) addImgCompressFiles(files);
+}
+
+function addImgCompressFiles(files) {
+    const limit = state.isPro ? IMG_COMPRESS_PRO_LIMIT : IMG_COMPRESS_FREE_LIMIT;
+    const remain = getRemainingCount('imgcompress');
+    let added = 0;
+    for (const file of files) {
+        if (!['image/jpeg','image/png','image/webp'].includes(file.type)) continue;
+        if (state.imgCompressFiles.length >= limit) {
+            showToast(`每天最多处理${limit}张图片`); break;
+        }
+        if (added >= remain && !state.isPro) {
+            showToast(`今日剩余${remain}张，开通Pro可使用${IMG_COMPRESS_PRO_LIMIT}张/天`); break;
+        }
+        const reader = new FileReader();
+        reader.onload = e => {
+            state.imgCompressFiles.push({
+                file, dataUrl: e.target.result, name: file.name,
+                size: file.size, compressedBlob: null, compressedSize: 0,
+            });
+            renderImgCompressList();
+        };
+        reader.readAsDataURL(file);
+        added++;
+    }
+}
+
+function renderImgCompressList() {
+    const list  = document.getElementById('imgCompressList');
+    const empty = document.getElementById('imgCompressEmpty');
+    const btns  = document.getElementById('imgCompressBtns');
+    const slider= document.getElementById('imgCompressSliderWrap');
+    const total = state.imgCompressFiles.length;
+
+    if (total === 0) {
+        list.innerHTML = ''; empty.style.display = 'block';
+        btns.style.display = 'none'; slider.style.display = 'none'; return;
+    }
+    empty.style.display = 'none'; btns.style.display = 'block'; slider.style.display = 'block';
+
+    list.innerHTML = state.imgCompressFiles.map((item, i) => `
+        <div class="img-compress-item" id="ic-item-${i}">
+            <div class="img-compress-header">
+                <img class="img-compress-thumb" src="${item.dataUrl}" alt="${item.name}">
+                <div class="file-info">
+                    <div class="file-name">${item.name}</div>
+                    <div class="size-compare">
+                        <span class="size-orig">${formatSize(item.size)}</span>
+                        ${item.compressedBlob ? `
+                            <span>→</span>
+                            <span class="size-new">${formatSize(item.compressedSize)}</span>
+                            <span class="size-rate">-${Math.round((1-item.compressedSize/item.size)*100)}%</span>
+                        ` : ''}
+                    </div>
+                </div>
+                <button class="btn-remove" onclick="removeImgCompressFile(${i})">✕</button>
+            </div>
+            <div class="img-compress-progress">
+                <div class="img-compress-bar" id="ic-bar-${i}" style="width:${item.compressedBlob?'100%':'0%'}"></div>
+            </div>
+        </div>`).join('');
+}
+function removeImgCompressFile(i) {
+    state.imgCompressFiles.splice(i, 1);
+    renderImgCompressList();
+}
+function updateQualityLabel(val) {
+    document.getElementById('qualityVal').textContent = val;
+    state.imgCompressQuality = val / 100;
+}
+
+/**
+ * 批量压缩图片（使用Canvas重采样）
+ */
+async function startImgCompress() {
+    const files= state.imgCompressFiles;
+    if (!files.length) { showToast('请先上传图片 🖼️'); return; }
+
+    showProcessing('正在压缩图片...');
+    try {
+        for (let i = 0; i < files.length; i++) {
+            const item = files[i];
+            // 更新进度条到50%（压缩中）
+            const bar = document.getElementById(`ic-bar-${i}`);
+            if (bar) bar.style.width = '50%';
+
+            // 使用Canvas进行图片重采样压缩
+            const blob = await compressImageWithCanvas(item.dataUrl, state.imgCompressQuality);
+            item.compressedBlob = blob;
+            item.compressedSize = blob.size;
+
+            // 进度条到100%
+            if (bar) bar.style.width = '100%';
+        }
+        renderImgCompressList();
+        hideProcessing();
+        // 显示打包下载按钮并添加脉冲动画
+        const btnZip = document.getElementById('btnDownloadZip');
+        btnZip.style.display = 'flex';
+        btnZip.classList.add('btn-download-pulse');
+        showToast(`✅ 全部压缩完成！共${files.length}张`);
+    } catch(err) {
+        hideProcessing();
+        showToast('❌ 压缩失败：' + err.message);
+    }
+}
+
+/**
+ * 使用Canvas压缩单张图片
+ * @param {string} dataUrl - 图片DataURL
+ * @param {number} quality - 压缩质量 0~1
+ * @returns {Promise<Blob>}
+ */
+function compressImageWithCanvas(dataUrl, quality) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+            const canvas = document.createElement('canvas');
+            // 保持原始尺寸，仅压缩质量
+            canvas.width  = img.width;
+            canvas.height = img.height;
+            const ctx = canvas.getContext('2d');
+            // 白色背景（处理PNG透明区域）
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0);
+            canvas.toBlob(blob => {
+                if (blob) resolve(blob);
+                else reject(new Error('Canvas压缩失败'));
+            }, 'image/jpeg', quality);
+        };
+        img.onerror = () => reject(new Error('图片加载失败'));
+        img.src = dataUrl;
+    });
+}
+
+/**
+ * 打包全部压缩图片为ZIP下载
+ */
+async function downloadAllImgCompressed() {
+    const files = state.imgCompressFiles.filter(f => f.compressedBlob);
+    if (!files.length) { showToast('请先执行压缩 ⚡'); return; }
+
+    showProcessing('正在打包ZIP...');
+    try {
+        const zip = new JSZip();
+        const folder = zip.folder('压缩图片');
+
+        for (const item of files) {
+            // 将文件名后缀改为.jpg（Canvas输出为JPEG）
+            const newName = item.name.replace(/\.[^/.]+$/, '') + '_compressed.jpg';
+            folder.file(newName, item.compressedBlob);
+        }
+
+        const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+        const url = URL.createObjectURL(zipBlob);
+        const a   = document.createElement('a');
+        a.href     = url;
+        a.download = `PDF工具箱_图片压缩_${formatDate()}.zip`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        hideProcessing();
+        showToast(`📦 打包完成！${files.length}张图片`);
+    } catch(err) {
+        hideProcessing();
+        showToast('❌ 打包失败：' + err.message);
+    }
+}
+
+// =============================================
+// ===== 通用：拖拽排序（桌面端 HTML5 API）=====
+// =============================================
+function onFileDragStart(event, index, type) {
+    state.dragSrcIndex = index;
+    event.dataTransfer.effectAllowed = 'move';
+    const el = document.getElementById(`${type}-item-${index}`);
+    if (el) el.classList.add('dragging');
+}
+function onFileDragOver(event, index, type) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    document.querySelectorAll(`[id^="${type}-item-"]`).forEach(el => el.classList.remove('drag-over'));
+    const t = document.getElementById(`${type}-item-${index}`);
+    if (t) t.classList.add('drag-over');
+}
+function onFileDrop(event, targetIndex, type) {
+    event.preventDefault();
+    const srcIndex = state.dragSrcIndex;
+    if (srcIndex === null || srcIndex === targetIndex) return;
+    const list = type === 'img' ? state.imgFiles : state.mergeFiles;
+    [list[srcIndex], list[targetIndex]] = [list[targetIndex], list[srcIndex]];
+    if (type === 'img') renderImgFileList();
+    else renderMergeFileList();
+}
+function onFileDragEnd(type) {
+    state.dragSrcIndex = null;
+    document.querySelectorAll(`[id^="${type}-item-"]`).forEach(el =>
+        el.classList.remove('dragging', 'drag-over'));
+}
+
+/**
+ * 移动端上移/下移（通用）
+ * @param {string} type      - 'img' | 'merge'
+ * @param {number} index     - 当前索引
+ * @param {number} direction - -1上移 | +1下移
+ */
+function moveFile(type, index, direction) {
+    const list   = type === 'img' ? state.imgFiles : state.mergeFiles;
+    const target = index + direction;
+    if (target < 0 || target >= list.length) return;
+    [list[index], list[target]] = [list[target], list[index]];
+    if (type === 'img') renderImgFileList();
+    else renderMergeFileList();
+}
+
+// =============================================
+// ===== 上传区拖拽高亮 =====
+// =============================================
+function handleDragOver(event, zoneId) {
+    event.preventDefault();
+    const el = document.getElementById(zoneId);
+    if (el) el.classList.add('dragover');
+}
+function handleDragLeave(zoneId) {
+    const el = document.getElementById(zoneId);
+    if (el) el.classList.remove('dragover');
+}
+
+// =============================================
+// ===== Pro会员弹窗系统 =====
+// =============================================
+function openProModal() {
+    document.getElementById('proModal').classList.remove('hidden');
+    document.getElementById('adCountdown').classList.remove('show');
+    document.getElementById('proPaySection').style.display = 'block';
+}
+function closeProModal() {
+    document.getElementById('proModal').classList.add('hidden');
+    state.adUnlockCallback = null;
+}
+function selectPlan(plan, el) {
+    state.selectedPlan = plan;
+    document.querySelectorAll('.price-card').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+}
+function startWatchAd() {
+    document.getElementById('proPaySection').style.display = 'none';
+    document.getElementById('adCountdown').classList.add('show');
+    let count = 15;
+    document.getElementById('countdownNum').textContent = count;
+    const timer = setInterval(() => {
+        count--;
+        document.getElementById('countdownNum').textContent = count;
+        if (count <= 0) {
+            clearInterval(timer);
+            document.getElementById('proModal').classList.add('hidden');
+            showToast('🎉 广告观看完成，已解锁本次使用！');
+            if (state.adUnlockCallback) {
+                setTimeout(() => {
+                    const cb = state.adUnlockCallback;
+                    state.adUnlockCallback = null;
+                    cb();
+                }, 300);
+            }
+        }
+    }, 1000);
+}
+function handlePayment() {
+    const price = state.selectedPlan === 'month' ? '¥9.9' : '¥59';
+    closeProModal();
+    setTimeout(() => showPaymentSuccess(state.selectedPlan, price), 300);
+}
+function showPaymentSuccess(plan, price) {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+        <div class="modal" style="text-align:center;max-width:360px;">
+            <div style="font-size:60px;margin-bottom:14px;">🎉</div>
+            <div style="font-size:20px;font-weight:700;color:#1E293B;margin-bottom:8px;">支付成功！欢迎加入Pro</div>
+            <div style="font-size:13px;color:#475569;margin-bottom:22px;">
+                已支付 ${price}，Pro权益已激活<br>
+                <small style="color:#94A3B8;">（此为演示，实际可替换为爱发电/面包多支付链接）</small>
+            </div>
+            <button onclick="activatePro(this.closest('.modal-overlay'))"
+                    class="btn-primary" style="margin:0;">👑 开始使用Pro功能</button>
+        </div>`;
+    overlay.addEventListener('click', e => { if(e.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+}
+function activatePro(overlay) {
+    overlay.remove();
+    localStorage.setItem('is_pro', 'true');
+    localStorage.setItem('pro_expire', Date.now() + 30 * 24 * 60 * 60 * 1000);
+    state.isPro = true;
+    updateProUI();
+    updateAllUsageBadges();
+    // 隐藏水印免费提示
+    const wmNotice = document.getElementById('wmFreeNotice');
+    if (wmNotice) wmNotice.style.display = 'none';
+    showToast('👑 Pro会员已激活！享受无限使用');
+}
+function checkProStatus() {
+    const isPro   = localStorage.getItem('is_pro') === 'true';
+    const expire  = parseInt(localStorage.getItem('pro_expire') || '0');
+    if (isPro && Date.now() < expire) { state.isPro = true; updateProUI(); }
+}
+function updateProUI() {
+    if (state.isPro) {
+        document.querySelector('.btn-pro').style.display = 'none';
+        document.getElementById('proIndicator').classList.add('show');
+    }
+}
+// 点击弹窗背景关闭Pro弹窗
+document.getElementById('proModal').addEventListener('click', function(e) {
+    if (e.target === this) closeProModal();
+});
+
+// =============================================
+// ===== 工具函数 =====
+// =============================================
+
+/** 将File对象读取为ArrayBuffer */
+function readFileAsArrayBuffer(file) {
+    return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload  = e => resolve(e.target.result);
+        r.onerror = reject;
+        r.readAsArrayBuffer(file);
+    });
+}
+
+/** 将Uint8Array以PDF类型触发下载 */
+function downloadBytes(bytes, filename) {
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url; a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** 格式化文件大小 */
+function formatSize(bytes) {
+    if (!bytes || bytes < 0) return '0 B';
+    if (bytes < 1024)        return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+}
+
+/** 格式化日期（文件名用）*/
+function formatDate() {
+    const d = new Date();
+    return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+}
+
+/** 显示全局Loading */
+function showProcessing(text = '处理中，请稍候...') {
+    document.getElementById('processingText').textContent = text;
+    document.getElementById('processingOverlay').classList.add('show');
+}
+function hideProcessing() {
+    document.getElementById('processingOverlay').classList.remove('show');
+}
+
+/** Toast提示 */
+let toastTimer;
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>

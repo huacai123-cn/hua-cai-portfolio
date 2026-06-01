@@ -1,0 +1,91 @@
+/* Portfolio rights protection layer */
+html {
+  -webkit-touch-callout: none;
+}
+
+body::before {
+  content: "HUA CAI PORTFOLIO 2026";
+  position: fixed;
+  inset: -20%;
+  z-index: 9996;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: repeating-linear-gradient(
+    -28deg,
+    transparent 0,
+    transparent 120px,
+    rgba(26, 26, 26, 0.18) 121px,
+    rgba(26, 26, 26, 0.18) 122px
+  );
+  font-family: "Helvetica Neue", Arial, sans-serif;
+}
+
+body::after {
+  content: "© 2026 Hua Cai / Portfolio preview only";
+  position: fixed;
+  right: 20px;
+  bottom: 18px;
+  z-index: 9997;
+  padding: 7px 10px;
+  border: 1px solid rgba(204, 51, 51, 0.22);
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  color: rgba(26, 26, 26, 0.72);
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+
+img,
+video,
+canvas,
+iframe {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+img,
+video {
+  pointer-events: auto;
+}
+
+.rights-notice {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 18px 40px;
+  border-top: 1px solid #E0E0E0;
+  background: #FAFAFA;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 300;
+  line-height: 1.7;
+  color: #777777;
+  letter-spacing: 0.03em;
+}
+
+.rights-notice strong {
+  color: #CC3333;
+  font-weight: 700;
+}
+
+.rights-notice a {
+  color: #1A1A1A;
+  text-decoration: none;
+  border-bottom: 1px solid #CC3333;
+}
+
+@media (max-width: 640px) {
+  body::after {
+    right: 12px;
+    bottom: 12px;
+    font-size: 9px;
+  }
+
+  .rights-notice {
+    padding: 16px 24px;
+  }
+}
